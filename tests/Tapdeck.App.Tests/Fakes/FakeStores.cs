@@ -8,18 +8,21 @@ internal sealed class FakeSettingsStore : ISettingsStore
 {
     public AppSettings Settings { get; set; } = new();
 
+    /// <summary>The warning the store reports with the settings, such as "settings.json was damaged".</summary>
+    public string? Warning { get; set; }
+
     public Exception? ThrowOnLoad { get; set; }
 
     public List<AppSettings> Saved { get; } = [];
 
-    public Task<AppSettings> LoadAsync(CancellationToken cancellationToken = default)
+    public Task<SettingsLoadResult> LoadAsync(CancellationToken cancellationToken = default)
     {
         if (ThrowOnLoad is not null)
         {
             throw ThrowOnLoad;
         }
 
-        return Task.FromResult(Settings);
+        return Task.FromResult(new SettingsLoadResult(Settings, Warning));
     }
 
     public Task SaveAsync(AppSettings settings, CancellationToken cancellationToken = default)

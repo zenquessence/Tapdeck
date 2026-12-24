@@ -5,8 +5,12 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- Audio. NAudio.Wasapi brings NAudio.Core. Pin 3.4.0 exactly: NuGet also lists a stray 22.0.0. -->
-    <PackageVersion Include="NAudio.Wasapi" Version="3.4.0" />
+    <!--
+      Audio. The NAudio meta-package is needed because AudioFileReader lives in NAudio.dll, not in NAudio.Core or
+      NAudio.Wasapi. It brings Core, Wasapi, WinMM and Midi. Pin 3.4.0 exactly: NuGet also lists a stray
+      NAudio.Wasapi 22.0.0, so floating versions are not safe.
+    -->
+    <PackageVersion Include="NAudio" Version="3.4.0" />
 
     <!-- App -->
     <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />

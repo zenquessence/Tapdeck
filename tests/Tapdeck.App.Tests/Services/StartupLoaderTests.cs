@@ -147,6 +147,64 @@ public class StartupLoaderTests
         Assert.Empty(_profiles.LoadedPaths);
     }
 
+    // ---- Settings warnings (damaged or empty settings.json) ----------------------------------------------------
+
+    private const string DamagedWarning =
+        "settings.json was damaged, so Tapdeck is using default settings. " +
+        "The damaged file was saved as settings.json.bak in the same folder.";
+
+    [Fact]
+    public async Task A_settings_warning_is_shown_as_the_startup_notice_and_defaults_are_used()
+    {
+        _settings.Settings = new AppSettings();
+        _settings.Warning = DamagedWarning;
+
+        var state = await Create().LoadAsync(Ct);
+
+        Assert.Equal(DamagedWarning, state.Notice);
+        Assert.Equal(new AppSettings(), state.Settings);
+        Assert.Null(state.ProfilePath);
+        Assert.Empty(state.Profile.Sounds);
+        Assert.Empty(_profiles.LoadedPaths);
+    }
+
+    [Fact]
+    public async Task A_settings_warning_does_not_stop_a_profile_from_loading()
+    {
+        var profile = new Profile { Sounds = [new SoundEntry { Id = Guid.NewGuid(), Name = "Airhorn" }] };
+        _settings.Settings = new AppSettings { LastProfilePath = LastPath };
+        _settings.Warning = DamagedWarning;
+        _profiles.Add(LastPath, profile);
+
+        var state = await Create().LoadAsync(Ct);
+
+        Assert.Same(profile, state.Profile);
+        Assert.Equal(LastPath, state.ProfilePath);
+        Assert.Equal(DamagedWarning, state.Notice);
+    }
+
+    [Fact]
+    public async Task A_settings_warning_and_a_profile_problem_are_both_shown()
+    {
+        _settings.Settings = new AppSettings { LastProfilePath = LastPath };
+        _settings.Warning = DamagedWarning;
+
+        var state = await Create().LoadAsync(Ct);
+
+        Assert.StartsWith(DamagedWarning, state.Notice, StringComparison.Ordinal);
+        Assert.Contains("wasn't found", state.Notice, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task No_warning_means_no_notice()
+    {
+        _settings.Warning = null;
+
+        var state = await Create().LoadAsync(Ct);
+
+        Assert.Null(state.Notice);
+    }
+
     [Fact]
     public async Task Unexpected_exceptions_are_not_swallowed()
     {

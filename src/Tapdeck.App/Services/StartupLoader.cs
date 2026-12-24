@@ -23,38 +23,48 @@ public sealed class StartupLoader
 
     public async Task<StartupState> LoadAsync(CancellationToken cancellationToken = default)
     {
-        AppSettings settings;
+        SettingsLoadResult loaded;
         try
         {
-            settings = await _settingsStore.LoadAsync(cancellationToken);
+            loaded = await _settingsStore.LoadAsync(cancellationToken);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             return StartupState.Untitled(notice: $"Settings could not be read ({ex.Message}). Using defaults.");
         }
 
+        var settings = loaded.Settings;
+        var settingsWarning = loaded.Warning;
+
         var path = settings.LastProfilePath;
         if (string.IsNullOrWhiteSpace(path))
         {
-            return StartupState.Untitled(settings);
+            return StartupState.Untitled(settings, settingsWarning);
         }
 
         try
         {
             var profile = await _profileStore.LoadAsync(path, cancellationToken);
-            return new StartupState(settings, profile, path, Notice: null);
+            return new StartupState(settings, profile, path, settingsWarning);
         }
         catch (ProfileFormatException ex)
         {
-            return StartupState.Untitled(settings, ex.Message);
+            return StartupState.Untitled(settings, Join(settingsWarning, ex.Message));
         }
         catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
         {
-            return StartupState.Untitled(settings, $"The last profile wasn't found: {path}. Started with an empty profile.");
+            return StartupState.Untitled(
+                settings,
+                Join(settingsWarning, $"The last profile wasn't found: {path}. Started with an empty profile."));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return StartupState.Untitled(settings, $"The last profile couldn't be read: {path} ({ex.Message}).");
+            return StartupState.Untitled(
+                settings,
+                Join(settingsWarning, $"The last profile couldn't be read: {path} ({ex.Message})."));
         }
     }
+
+    private static string Join(string? first, string second) =>
+        string.IsNullOrEmpty(first) ? second : $"{first} {second}";
 }
