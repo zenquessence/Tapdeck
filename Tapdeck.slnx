@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Tapdeck.App/Tapdeck.App.csproj" />
+    <Project Path="src/Tapdeck.Audio/Tapdeck.Audio.csproj" />
+    <Project Path="src/Tapdeck.Core/Tapdeck.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Tapdeck.App.Tests/Tapdeck.App.Tests.csproj" />
+    <Project Path="tests/Tapdeck.Audio.Tests/Tapdeck.Audio.Tests.csproj" />
+    <Project Path="tests/Tapdeck.Core.Tests/Tapdeck.Core.Tests.csproj" />
+  </Folder>
+</Solution>
