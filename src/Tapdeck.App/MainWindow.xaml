@@ -9,6 +9,10 @@
         WindowStartupLocation="CenterScreen"
         Style="{StaticResource {x:Type Window}}">
 
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+    </Window.Resources>
+
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -22,13 +26,26 @@
                 BorderThickness="0,0,0,1"
                 Padding="24,16">
             <DockPanel LastChildFill="False">
-                <TextBlock DockPanel.Dock="Left"
-                           Text="{Binding Title}"
-                           FontSize="{StaticResource FontSizeTitle}"
-                           FontWeight="SemiBold"
-                           VerticalAlignment="Center" />
+                <StackPanel DockPanel.Dock="Left" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Title}"
+                               FontSize="{StaticResource FontSizeTitle}"
+                               FontWeight="SemiBold" />
+                    <TextBlock Text="{Binding ProfileSummary}"
+                               Margin="0,4,0,0"
+                               FontSize="{StaticResource FontSizeCaption}"
+                               Foreground="{StaticResource TextSecondaryBrush}" />
+                    <TextBlock Text="{Binding StartupNotice}"
+                               ToolTip="{Binding StartupNotice}"
+                               Margin="0,4,0,0"
+                               MaxWidth="640"
+                               TextWrapping="Wrap"
+                               FontSize="{StaticResource FontSizeCaption}"
+                               Foreground="{StaticResource WarningBrush}"
+                               Visibility="{Binding HasStartupNotice, Converter={StaticResource BoolToVisibility}}" />
+                </StackPanel>
                 <Button DockPanel.Dock="Right"
                         Content="Stop All"
+                        VerticalAlignment="Center"
                         IsEnabled="False" />
             </DockPanel>
         </Border>
