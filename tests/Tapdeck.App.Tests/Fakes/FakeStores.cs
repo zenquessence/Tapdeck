@@ -6,6 +6,9 @@ namespace Tapdeck.App.Tests.Fakes;
 
 internal sealed class FakeSettingsStore : ISettingsStore
 {
+    private readonly object _lock = new();
+    private readonly List<AppSettings> _saved = [];
+
     public AppSettings Settings { get; set; } = new();
 
     /// <summary>The warning the store reports with the settings, such as "settings.json was damaged".</summary>
@@ -13,7 +16,22 @@ internal sealed class FakeSettingsStore : ISettingsStore
 
     public Exception? ThrowOnLoad { get; set; }
 
-    public List<AppSettings> Saved { get; } = [];
+    /// <summary>Thrown by <see cref="SaveAsync"/>, to test how the app copes with a settings file that cannot be written.</summary>
+    public Exception? ThrowOnSave { get; set; }
+
+    /// <summary>Runs inside <see cref="SaveAsync"/> before it finishes. Tests use it to hold a save open.</summary>
+    public Func<Task>? OnSave { get; set; }
+
+    public IReadOnlyList<AppSettings> Saved
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _saved.ToList();
+            }
+        }
+    }
 
     public Task<SettingsLoadResult> LoadAsync(CancellationToken cancellationToken = default)
     {
@@ -25,10 +43,22 @@ internal sealed class FakeSettingsStore : ISettingsStore
         return Task.FromResult(new SettingsLoadResult(Settings, Warning));
     }
 
-    public Task SaveAsync(AppSettings settings, CancellationToken cancellationToken = default)
+    public async Task SaveAsync(AppSettings settings, CancellationToken cancellationToken = default)
     {
-        Saved.Add(settings);
-        return Task.CompletedTask;
+        if (OnSave is not null)
+        {
+            await OnSave();
+        }
+
+        if (ThrowOnSave is not null)
+        {
+            throw ThrowOnSave;
+        }
+
+        lock (_lock)
+        {
+            _saved.Add(settings);
+        }
     }
 }
 

@@ -1,5 +1,7 @@
 using Tapdeck.App.Services;
+using Tapdeck.App.Tests.Fakes;
 using Tapdeck.App.ViewModels;
+using Tapdeck.Audio;
 using Tapdeck.Core.Profiles;
 using Tapdeck.Core.Settings;
 
@@ -7,7 +9,14 @@ namespace Tapdeck.App.Tests;
 
 public class MainViewModelTests
 {
-    private static MainViewModel Create(string? profilePath = null, int sounds = 0, string? notice = null)
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private static MainViewModel Create(
+        string? profilePath = null,
+        int sounds = 0,
+        string? notice = null,
+        FakeAudioEngine? engine = null,
+        AppSettings? settings = null)
     {
         var profile = new Profile
         {
@@ -16,7 +25,9 @@ public class MainViewModelTests
                 .ToList(),
         };
 
-        return new MainViewModel(new StartupState(new AppSettings(), profile, profilePath, notice));
+        var state = new StartupState(settings ?? new AppSettings(), profile, profilePath, notice);
+        var session = new SettingsSession(new FakeSettingsStore(), state.Settings);
+        return new MainViewModel(state, engine ?? new FakeAudioEngine(), session, new ImmediateDispatcher());
     }
 
     [Fact]
@@ -68,27 +79,96 @@ public class MainViewModelTests
         Assert.Equal("main \u00B7 3 sounds", viewModel.ProfileSummary);
     }
 
+    // ---- Startup notice, now a warning -------------------------------------------------------------------------
+
     [Fact]
-    public void Startup_notice_is_empty_when_startup_was_clean()
+    public void A_clean_startup_shows_no_warnings()
     {
         var viewModel = Create();
 
-        Assert.Equal(string.Empty, viewModel.StartupNotice);
-        Assert.False(viewModel.HasStartupNotice);
+        Assert.Empty(viewModel.Warnings.Items);
+        Assert.False(viewModel.Warnings.HasWarnings);
     }
 
     [Fact]
-    public void Startup_notice_is_exposed_when_present()
+    public void A_startup_notice_becomes_a_dismissible_warning()
     {
         var viewModel = Create(notice: "The last profile wasn't found.");
 
-        Assert.Equal("The last profile wasn't found.", viewModel.StartupNotice);
-        Assert.True(viewModel.HasStartupNotice);
+        var warning = Assert.Single(viewModel.Warnings.Items);
+        Assert.Equal("startup", warning.Key);
+        Assert.Equal("The last profile wasn't found.", warning.Message);
+        Assert.True(warning.IsDismissible);
+        Assert.False(warning.HasAction);
     }
 
     [Fact]
-    public void A_null_startup_state_is_rejected()
+    public void A_blank_startup_notice_shows_nothing()
     {
-        Assert.Throws<ArgumentNullException>(() => new MainViewModel(null!));
+        Assert.Empty(Create(notice: "   ").Warnings.Items);
+    }
+
+    [Fact]
+    public void Dismissing_the_startup_notice_removes_it()
+    {
+        var viewModel = Create(notice: "Something happened.");
+
+        viewModel.Warnings.Items[0].DismissCommand.Execute(null);
+
+        Assert.Empty(viewModel.Warnings.Items);
+    }
+
+    // ---- Outputs -----------------------------------------------------------------------------------------------
+
+    [Fact]
+    public void The_two_selectors_are_the_monitor_and_the_cable()
+    {
+        var viewModel = Create();
+
+        Assert.Equal(OutputRole.Monitor, viewModel.Monitor.Role);
+        Assert.Equal(OutputRole.Cable, viewModel.Cable.Role);
+    }
+
+    [Fact]
+    public async Task Initializing_brings_up_the_monitor_first_and_then_the_cable_on_the_saved_devices()
+    {
+        var engine = new FakeAudioEngine();
+        engine.Devices.AddRange([new AudioDeviceInfo("A", "Speakers"), new AudioDeviceInfo("C", "CABLE Input")]);
+        var viewModel = Create(
+            engine: engine,
+            settings: new AppSettings { MonitorDeviceId = "A", MonitorDeviceName = "Speakers", CableDeviceId = "C", CableDeviceName = "CABLE Input" });
+
+        await viewModel.InitializeAsync(Ct);
+
+        Assert.Equal(["configure:Monitor:A", "configure:Cable:C"], engine.Calls);
+        Assert.Equal("Speakers", viewModel.Monitor.SelectedChoice?.Name);
+        Assert.Equal("CABLE Input", viewModel.Cable.SelectedChoice?.Name);
+    }
+
+    [Fact]
+    public async Task The_selectors_share_one_warnings_list_so_each_output_can_warn_at_once()
+    {
+        var engine = new FakeAudioEngine();
+        var viewModel = Create(notice: "Startup note.", engine: engine);
+        await viewModel.InitializeAsync(Ct);
+
+        engine.Raise(new OutputStatus(OutputRole.Monitor, OutputState.Faulted, "A", "Speakers", OutputIssue.DeviceRemoved));
+        engine.Raise(new OutputStatus(OutputRole.Cable, OutputState.Faulted, "C", "CABLE Input", OutputIssue.DeviceRemoved));
+
+        Assert.Equal(["startup", "output:Monitor", "output:Cable"], viewModel.Warnings.Items.Select(w => w.Key));
+    }
+
+    [Fact]
+    public void Constructor_rejects_nulls()
+    {
+        var state = StartupState.Untitled();
+        var session = new SettingsSession(new FakeSettingsStore(), state.Settings);
+        var engine = new FakeAudioEngine();
+        var dispatcher = new ImmediateDispatcher();
+
+        Assert.Throws<ArgumentNullException>(() => new MainViewModel(null!, engine, session, dispatcher));
+        Assert.Throws<ArgumentNullException>(() => new MainViewModel(state, null!, session, dispatcher));
+        Assert.Throws<ArgumentNullException>(() => new MainViewModel(state, engine, null!, dispatcher));
+        Assert.Throws<ArgumentNullException>(() => new MainViewModel(state, engine, session, null!));
     }
 }

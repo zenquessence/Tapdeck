@@ -1,6 +1,7 @@
 using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Tapdeck.App.Services;
+using Tapdeck.Audio;
 
 namespace Tapdeck.App.ViewModels;
 
@@ -8,13 +9,24 @@ public sealed class MainViewModel : ObservableObject
 {
     private const string UntitledProfileName = "Untitled";
 
-    public MainViewModel(StartupState startup)
+    public MainViewModel(StartupState startup, IAudioEngine engine, SettingsSession settings, IUiDispatcher dispatcher)
     {
         ArgumentNullException.ThrowIfNull(startup);
+        ArgumentNullException.ThrowIfNull(engine);
+        ArgumentNullException.ThrowIfNull(settings);
+        ArgumentNullException.ThrowIfNull(dispatcher);
 
         ProfileName = ProfileNameFor(startup.ProfilePath);
         SoundCountText = SoundCountTextFor(startup.Profile.Sounds.Count);
-        StartupNotice = startup.Notice ?? string.Empty;
+
+        Warnings = new WarningsViewModel();
+        Monitor = new OutputSelectorViewModel(OutputRole.Monitor, engine, settings, Warnings, dispatcher);
+        Cable = new OutputSelectorViewModel(OutputRole.Cable, engine, settings, Warnings, dispatcher);
+
+        if (!string.IsNullOrWhiteSpace(startup.Notice))
+        {
+            Warnings.Set("startup", startup.Notice, dismissible: true);
+        }
     }
 
     public string Title => "Tapdeck";
@@ -29,10 +41,21 @@ public sealed class MainViewModel : ObservableObject
 
     public string ProfileSummary => $"{ProfileName} \u00B7 {SoundCountText}";
 
-    /// <summary>A message about how startup went (missing or damaged last profile). Empty when there is none.</summary>
-    public string StartupNotice { get; }
+    public WarningsViewModel Warnings { get; }
 
-    public bool HasStartupNotice => StartupNotice.Length > 0;
+    public OutputSelectorViewModel Monitor { get; }
+
+    public OutputSelectorViewModel Cable { get; }
+
+    /// <summary>
+    /// Brings both outputs up on the saved devices. The monitor goes first so the cable can tell whether it would share the
+    /// monitor's device. Call once, after the window is showing, so a slow device never delays the window.
+    /// </summary>
+    public async Task InitializeAsync(CancellationToken cancellationToken = default)
+    {
+        await Monitor.InitializeAsync(cancellationToken);
+        await Cable.InitializeAsync(cancellationToken);
+    }
 
     private static string ProfileNameFor(string? path)
     {

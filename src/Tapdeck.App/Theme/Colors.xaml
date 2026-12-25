@@ -16,6 +16,7 @@
     <Color x:Key="AccentColor">#6C8CFF</Color>
     <Color x:Key="AccentHoverColor">#8AA3FF</Color>
     <Color x:Key="WarningColor">#E5A93C</Color>
+    <Color x:Key="WarningSurfaceColor">#272114</Color>
     <Color x:Key="DangerColor">#E5534B</Color>
 
     <SolidColorBrush x:Key="BackgroundBrush" Color="{StaticResource BackgroundColor}" />
@@ -32,6 +33,7 @@
     <SolidColorBrush x:Key="AccentBrush" Color="{StaticResource AccentColor}" />
     <SolidColorBrush x:Key="AccentHoverBrush" Color="{StaticResource AccentHoverColor}" />
     <SolidColorBrush x:Key="WarningBrush" Color="{StaticResource WarningColor}" />
+    <SolidColorBrush x:Key="WarningSurfaceBrush" Color="{StaticResource WarningSurfaceColor}" />
     <SolidColorBrush x:Key="DangerBrush" Color="{StaticResource DangerColor}" />
 
 </ResourceDictionary>
