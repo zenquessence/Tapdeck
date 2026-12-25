@@ -22,7 +22,8 @@ public partial class App : Application
         try
         {
             var settingsStore = new SettingsStore(SettingsStore.DefaultPath);
-            var startup = await new StartupLoader(settingsStore, new ProfileStore()).LoadAsync();
+            var profileStore = new ProfileStore();
+            var startup = await new StartupLoader(settingsStore, profileStore).LoadAsync();
 
             _engine = new AudioEngine();
             var settings = new SettingsSession(settingsStore, startup.Settings);
@@ -31,7 +32,9 @@ public partial class App : Application
                 _engine,
                 settings,
                 new WpfUiDispatcher(Dispatcher),
-                hotkeys: new HotkeyService());
+                hotkeys: new HotkeyService(),
+                profileStore: profileStore,
+                dialogs: new WpfDialogService());
             var viewModel = _viewModel;
 
             var window = new MainWindow { DataContext = viewModel };

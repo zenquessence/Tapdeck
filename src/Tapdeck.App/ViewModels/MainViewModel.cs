@@ -12,9 +12,11 @@ namespace Tapdeck.App.ViewModels;
 
 public sealed class MainViewModel : ObservableObject, IDisposable
 {
-    private const string UntitledProfileName = "Untitled";
-    private const string FilesSkippedKey = "files-skipped";
+        private const string FilesSkippedKey = "files-skipped";
     private const string HotkeyCaptureWarningKey = "hotkey-capture";
+    private const string ProfileOpenKey = "profile-open";
+    private const string ProfileSaveKey = "profile-save";
+    private const string ProfileErrorKey = "profile-error";
     private const int MaxSkippedNamesShown = 3;
 
     private readonly IAudioEngine _engine;
@@ -23,10 +25,17 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private readonly List<SoundTileViewModel> _startupTiles;
     private readonly SettingsSession _settings;
     private readonly HotkeyManager? _hotkeys;
+    private readonly ProfileSession _session;
+    private readonly IProfileStore? _profileStore;
+    private readonly IDialogService? _dialogs;
+    private bool _replacingBoard;
+    private bool _isProfileMenuOpen;
     private SoundTileViewModel? _selected;
     private HotkeyGesture? _stopAllHotkey;
     private bool _hotkeysStarted;
 
+    /// <param name="profileStore">Reads and writes profile files. Null turns the profile commands off (tests that are not about them).</param>
+    /// <param name="dialogs">The file and prompt dialogs for the profile commands. Null turns the profile commands off.</param>
     /// <param name="hotkeys">
     /// The global hotkey service. Null leaves hotkeys off (tests that are not about hotkeys). The view model owns it and disposes it.
     /// </param>
@@ -36,7 +45,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         SettingsSession settings,
         IUiDispatcher dispatcher,
         TimeProvider? timeProvider = null,
-        IHotkeyService? hotkeys = null)
+        IHotkeyService? hotkeys = null,
+        IProfileStore? profileStore = null,
+        IDialogService? dialogs = null)
     {
         ArgumentNullException.ThrowIfNull(startup);
         ArgumentNullException.ThrowIfNull(engine);
@@ -49,7 +60,15 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _settings = settings;
         _stopAllHotkey = startup.Settings.StopAllHotkey;
 
-        ProfileName = ProfileNameFor(startup.ProfilePath);
+        _profileStore = profileStore;
+        _dialogs = dialogs;
+        _session = new ProfileSession(startup.ProfilePath, startup.Profile);
+        _session.Changed += () =>
+        {
+            OnPropertyChanged(nameof(ProfileName));
+            OnPropertyChanged(nameof(IsDirty));
+            OnPropertyChanged(nameof(ProfileSummary));
+        };
 
         Warnings = new WarningsViewModel();
         Monitor = new OutputSelectorViewModel(OutputRole.Monitor, engine, settings, Warnings, dispatcher);
@@ -73,7 +92,11 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             OnPropertyChanged(nameof(HasSounds));
             OnPropertyChanged(nameof(SoundCountText));
             OnPropertyChanged(nameof(ProfileSummary));
-            ApplyHotkeys();
+            if (!_replacingBoard)
+            {
+                _session.MarkDirty();
+                ApplyHotkeys();
+            }
         };
 
         SuspendHotkeysCommand = new RelayCommand(() => _hotkeys?.Suspend());
@@ -85,7 +108,32 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             AsyncRelayCommandOptions.AllowConcurrentExecutions);
         StopAllCommand = new RelayCommand(_engine.StopAll);
         SelectSoundCommand = new RelayCommand<SoundTileViewModel>(SelectSound);
-        CloseEditCommand = new RelayCommand(() => Selected = null);
+        CloseEditCommand = new RelayCommand(() =>
+        {
+            IsProfileMenuOpen = false;
+            Selected = null;
+        });
+        ToggleProfileMenuCommand = new RelayCommand(() => IsProfileMenuOpen = !IsProfileMenuOpen);
+        NewProfileCommand = new AsyncRelayCommand(() =>
+        {
+            IsProfileMenuOpen = false;
+            return NewProfileAsync();
+        });
+        OpenProfileCommand = new AsyncRelayCommand(() =>
+        {
+            IsProfileMenuOpen = false;
+            return OpenProfileAsync();
+        });
+        SaveProfileCommand = new AsyncRelayCommand(() =>
+        {
+            IsProfileMenuOpen = false;
+            return SaveAsync();
+        });
+        SaveProfileAsCommand = new AsyncRelayCommand(() =>
+        {
+            IsProfileMenuOpen = false;
+            return SaveAsAsync();
+        });
         RemoveSelectedCommand = new RelayCommand(() =>
         {
             if (Selected is { } tile)
@@ -105,7 +153,10 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public string EmptyStateText => "Drop WAV, MP3 or FLAC files here";
 
     /// <summary>The profile's file name without extension, or "Untitled".</summary>
-    public string ProfileName { get; }
+    public string ProfileName => _session.Name;
+
+    /// <summary>True when the board has changed since the profile was opened or saved.</summary>
+    public bool IsDirty => _session.IsDirty;
 
     /// <summary>The sound tiles, in grid order.</summary>
     public ObservableCollection<SoundTileViewModel> Sounds { get; } = [];
@@ -115,7 +166,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     /// <summary>"No sounds", "1 sound" or "N sounds".</summary>
     public string SoundCountText => SoundCountTextFor(Sounds.Count);
 
-    public string ProfileSummary => $"{ProfileName} \u00B7 {SoundCountText}";
+    public string ProfileSummary => $"{ProfileName}{(IsDirty ? " *" : string.Empty)} \u00B7 {SoundCountText}";
 
     public WarningsViewModel Warnings { get; }
 
@@ -185,6 +236,27 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     public bool HasSelection => Selected is not null;
 
+    /// <summary>True while the Profile menu is showing.</summary>
+    public bool IsProfileMenuOpen
+    {
+        get => _isProfileMenuOpen;
+        set => SetProperty(ref _isProfileMenuOpen, value);
+    }
+
+    public IRelayCommand ToggleProfileMenuCommand { get; }
+
+    /// <summary>Starts an empty untitled profile, after asking about unsaved changes.</summary>
+    public IAsyncRelayCommand NewProfileCommand { get; }
+
+    /// <summary>Asks for a profile file and opens it, after asking about unsaved changes.</summary>
+    public IAsyncRelayCommand OpenProfileCommand { get; }
+
+    /// <summary>Saves to the profile file, or asks for one while the profile is untitled.</summary>
+    public IAsyncRelayCommand SaveProfileCommand { get; }
+
+    /// <summary>Asks for a file and saves the profile there.</summary>
+    public IAsyncRelayCommand SaveProfileAsCommand { get; }
+
     /// <summary>Right-clicking a tile calls this. Opens the edit panel on that tile.</summary>
     public IRelayCommand<SoundTileViewModel> SelectSoundCommand { get; }
 
@@ -252,6 +324,242 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     /// <summary>Unregisters every hotkey. Call when the app exits.</summary>
     public void Dispose() => _hotkeys?.Dispose();
 
+    // ---- Profiles ----------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Starts an empty untitled profile. Asks first when there are unsaved changes. Returns false when the user cancels or a
+    /// save fails. Never throws: a failure becomes a warning.
+    /// </summary>
+    public Task<bool> NewProfileAsync() => GuardAsync("Starting a new profile", async () =>
+    {
+        if (!await ConfirmDiscardAsync())
+        {
+            return false;
+        }
+
+        ReplaceBoard(new Profile());
+        _session.Opened(null, new Profile());
+        Warnings.Clear(ProfileOpenKey);
+        await SaveLastProfilePathAsync(null);
+        return true;
+    });
+
+    /// <summary>
+    /// Opens a profile: <paramref name="path"/>, or the file the user picks. Asks first when there are unsaved changes. The file
+    /// is read before anything changes, so a bad file leaves the current profile as it was. Returns false when nothing was
+    /// opened. Never throws: a failure becomes a warning.
+    /// </summary>
+    public Task<bool> OpenProfileAsync(string? path = null) => GuardAsync("Opening the profile", async () =>
+    {
+        if (_profileStore is null || _dialogs is null || !await ConfirmDiscardAsync())
+        {
+            return false;
+        }
+
+        path ??= _dialogs.PickProfileToOpen();
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return false;
+        }
+
+        Profile profile;
+        try
+        {
+            profile = await _profileStore.LoadAsync(path);
+        }
+        catch (Exception ex)
+        {
+            Warnings.Set(ProfileOpenKey, DescribeOpenFailure(path, ex), dismissible: true);
+            return false;
+        }
+
+        var tiles = ReplaceBoard(profile);
+        _session.Opened(path, profile);
+        Warnings.Clear(ProfileOpenKey);
+
+        var loading = Task.WhenAll(tiles.Select(tile => tile.LoadAsync()));
+        await SaveLastProfilePathAsync(path);
+        await loading;
+        return true;
+    });
+
+    /// <summary>Saves to the profile's file, or asks for one while it is untitled. Returns false when nothing was saved.</summary>
+    public Task<bool> SaveAsync() => GuardAsync("Saving the profile", async () =>
+        _session.Path is { } path ? await SaveToAsync(path) : await SaveAsInnerAsync());
+
+    /// <summary>Asks for a file and saves the profile there. Returns false when the user cancels or the save fails.</summary>
+    public Task<bool> SaveAsAsync() => GuardAsync("Saving the profile", SaveAsInnerAsync);
+
+    /// <summary>
+    /// Asks what to do about unsaved changes before the window closes. True means the window may close. False means the user
+    /// cancelled or a save failed, and the app stays open. Never throws.
+    /// </summary>
+    public Task<bool> ConfirmCloseAsync() => GuardAsync("Closing", ConfirmDiscardAsync);
+
+    private async Task<bool> SaveAsInnerAsync()
+    {
+        if (_profileStore is null || _dialogs is null)
+        {
+            return false;
+        }
+
+        var path = _dialogs.PickProfileToSave(_session.Name, _session.Path);
+        if (string.IsNullOrWhiteSpace(path) || !await SaveToAsync(path))
+        {
+            return false;
+        }
+
+        await SaveLastProfilePathAsync(path);
+        return true;
+    }
+
+    private async Task<bool> SaveToAsync(string path)
+    {
+        if (_profileStore is null)
+        {
+            return false;
+        }
+
+        var profile = BuildProfile();
+        try
+        {
+            await _profileStore.SaveAsync(path, profile);
+        }
+        catch (Exception ex)
+        {
+            Warnings.Set(
+                ProfileSaveKey,
+                $"Couldn't save {Path.GetFileName(path)}: {ex.Message} Your changes are still open.",
+                dismissible: true);
+            return false;
+        }
+
+        Warnings.Clear(ProfileSaveKey);
+        _session.Saved(path, profile);
+        return true;
+    }
+
+    /// <summary>True when it is fine to replace or close the profile: nothing unsaved, or the user saved or chose not to.</summary>
+    private async Task<bool> ConfirmDiscardAsync()
+    {
+        if (!_session.IsDirty || _dialogs is null)
+        {
+            return true;
+        }
+
+        return _dialogs.ConfirmUnsaved(_session.Name) switch
+        {
+            UnsavedChoice.Save => await SaveAsync(),
+            UnsavedChoice.DontSave => true,
+            _ => false,
+        };
+    }
+
+    /// <summary>The board as a profile: absolute paths and the tiles' current ids, names, volumes, modes and hotkeys.</summary>
+    private Profile BuildProfile() => new()
+    {
+        Sounds = Sounds
+            .Select(tile => new SoundEntry
+            {
+                Id = tile.Id,
+                Name = tile.Name,
+                FilePath = AbsolutePath(tile.FilePath),
+                Volume = tile.Volume,
+                Mode = tile.Mode,
+                Hotkey = tile.Hotkey,
+            })
+            .ToList(),
+    };
+
+    /// <summary>
+    /// Stops everything, forgets the old sounds in the engine, puts the new profile's tiles on the board (Loading) and registers
+    /// their hotkeys in place of the old ones. Returns the new tiles, which the caller loads.
+    /// </summary>
+    private List<SoundTileViewModel> ReplaceBoard(Profile profile)
+    {
+        _engine.StopAll();
+        Selected = null;
+
+        var tiles = profile.Sounds.Select(CreateTile).ToList();
+
+        _replacingBoard = true;
+        try
+        {
+            foreach (var old in Sounds.ToList())
+            {
+                old.PropertyChanged -= OnTileChanged;
+                _engine.RemoveClip(old.Id);
+                old.Detach();
+            }
+
+            Sounds.Clear();
+            foreach (var tile in tiles)
+            {
+                Sounds.Add(tile);
+            }
+        }
+        finally
+        {
+            _replacingBoard = false;
+        }
+
+        ApplyHotkeys();
+        return tiles;
+    }
+
+    private async Task SaveLastProfilePathAsync(string? path)
+    {
+        try
+        {
+            await _settings.UpdateAsync(s => s with { LastProfilePath = path });
+            Warnings.Clear("settings-save");
+        }
+        catch (Exception ex)
+        {
+            Warnings.Set(
+                "settings-save",
+                $"Tapdeck couldn't remember the open profile ({ex.Message}). It will not reopen at the next start.",
+                dismissible: true);
+        }
+    }
+
+    /// <summary>Runs a profile operation so that nothing it throws escapes: the failure becomes a warning and the result is false.</summary>
+    private async Task<bool> GuardAsync(string what, Func<Task<bool>> operation)
+    {
+        try
+        {
+            return await operation();
+        }
+        catch (Exception ex)
+        {
+            Warnings.Set(ProfileErrorKey, $"{what} failed: {ex.Message}", dismissible: true);
+            return false;
+        }
+    }
+
+    private static string DescribeOpenFailure(string path, Exception ex)
+    {
+        var name = Path.GetFileName(path);
+        return ex switch
+        {
+            ProfileFormatException => $"{ex.Message} The current profile is unchanged.",
+            FileNotFoundException or DirectoryNotFoundException => $"Couldn't open {name}: the file wasn't found. The current profile is unchanged.",
+            _ => $"Couldn't open {name}: {ex.Message} The current profile is unchanged.",
+        };
+    }
+
+    private static string AbsolutePath(string path)
+    {
+        try
+        {
+            return string.IsNullOrWhiteSpace(path) ? path : Path.GetFullPath(path);
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return path;
+        }
+    }
+
     // ---- Hotkeys -----------------------------------------------------------------------------------------------
 
     /// <summary>
@@ -284,9 +592,23 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     private void OnTileChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(SoundTileViewModel.Hotkey))
+        if (_replacingBoard)
         {
-            ApplyHotkeys();
+            return;
+        }
+
+        switch (e.PropertyName)
+        {
+            case nameof(SoundTileViewModel.Hotkey):
+                _session.MarkDirty();
+                ApplyHotkeys();
+                break;
+            case nameof(SoundTileViewModel.Name):
+            case nameof(SoundTileViewModel.Volume):
+            case nameof(SoundTileViewModel.Mode):
+            case nameof(SoundTileViewModel.FilePath):
+                _session.MarkDirty();
+                break;
         }
     }
 
@@ -379,17 +701,6 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     {
         var name = string.IsNullOrWhiteSpace(path) ? string.Empty : Path.GetFileName(path.TrimEnd('\\', '/'));
         return name.Length > 0 ? name : "(unnamed)";
-    }
-
-    private static string ProfileNameFor(string? path)
-    {
-        if (string.IsNullOrWhiteSpace(path))
-        {
-            return UntitledProfileName;
-        }
-
-        var name = Path.GetFileNameWithoutExtension(path);
-        return string.IsNullOrWhiteSpace(name) ? UntitledProfileName : name;
     }
 
     private static string SoundCountTextFor(int count) => count switch

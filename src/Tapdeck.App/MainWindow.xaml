@@ -107,16 +107,68 @@
                 Padding="16,10,16,4">
             <!-- Wraps instead of clipping: at the minimum width the dropdowns and Stop All drop to a second row. -->
             <WrapPanel Orientation="Horizontal">
-                <StackPanel MaxWidth="220"
+                <StackPanel Orientation="Horizontal"
                             Margin="0,0,20,6"
                             VerticalAlignment="Center">
-                    <TextBlock Text="{Binding Title}"
-                               FontSize="{StaticResource FontSizeTitle}"
-                               FontWeight="SemiBold" />
-                    <TextBlock Text="{Binding ProfileSummary}"
-                               Margin="0,2,0,0"
-                               FontSize="{StaticResource FontSizeCaption}"
-                               Foreground="{StaticResource TextSecondaryBrush}" />
+                    <StackPanel MaxWidth="190"
+                                VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Title}"
+                                   FontSize="{StaticResource FontSizeTitle}"
+                                   FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding ProfileSummary}"
+                                   ToolTip="{Binding ProfileSummary}"
+                                   Margin="0,2,0,0"
+                                   FontSize="{StaticResource FontSizeCaption}"
+                                   Foreground="{StaticResource TextSecondaryBrush}" />
+                    </StackPanel>
+
+                    <!-- Profile menu: New, Open, Save, Save As. A * after the profile name means unsaved changes. -->
+                    <Button x:Name="ProfileButton"
+                            Margin="10,0,0,0"
+                            Padding="9,3"
+                            VerticalAlignment="Center"
+                            Content="Profile &#x25BE;"
+                            Command="{Binding ToggleProfileMenuCommand}"
+                            AutomationProperties.Name="Profile menu">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                <Style.Triggers>
+                                    <!-- While the menu is open a click on the button must only close it, not close and reopen it. -->
+                                    <DataTrigger Binding="{Binding IsProfileMenuOpen}" Value="True">
+                                        <Setter Property="IsHitTestVisible" Value="False" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                    <Popup IsOpen="{Binding IsProfileMenuOpen, Mode=TwoWay}"
+                           PlacementTarget="{Binding ElementName=ProfileButton}"
+                           Placement="Bottom"
+                           VerticalOffset="4"
+                           StaysOpen="False"
+                           AllowsTransparency="True">
+                        <Border MinWidth="130"
+                                Padding="4"
+                                Background="{StaticResource SurfaceRaisedBrush}"
+                                BorderBrush="{StaticResource BorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="8">
+                            <StackPanel>
+                                <Button Style="{StaticResource MenuItemButton}"
+                                        Content="New"
+                                        Command="{Binding NewProfileCommand}" />
+                                <Button Style="{StaticResource MenuItemButton}"
+                                        Content="Open..."
+                                        Command="{Binding OpenProfileCommand}" />
+                                <Button Style="{StaticResource MenuItemButton}"
+                                        Content="Save"
+                                        Command="{Binding SaveProfileCommand}" />
+                                <Button Style="{StaticResource MenuItemButton}"
+                                        Content="Save As..."
+                                        Command="{Binding SaveProfileAsCommand}" />
+                            </StackPanel>
+                        </Border>
+                    </Popup>
                 </StackPanel>
 
                 <ContentControl Content="{Binding Monitor}"

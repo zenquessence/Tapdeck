@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "sounds": [
+    {
+      "id": "b9b64151-414f-49be-94d7-3629c1815979",
+      "name": "azharnyanyii",
+      "filePath": "C:\\FILE\\Download\\ABDM\\Music\\azhar nyanyi.mp3",
+      "volume": 1,
+      "mode": "overlap",
+      "hotkey": {
+        "modifiers": "alt, ctrl",
+        "key": "D1"
+      }
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "sounds": [
+    {
+      "id": "c810e01e-90b4-4632-a292-1891dd6b38d1",
+      "name": "aduh-gantengnya",
+      "filePath": "C:\\FILE\\Download\\ABDM\\Music\\aduh-gantengnya.mp3",
+      "volume": 1,
+      "mode": "overlap",
+      "hotkey": {
+        "modifiers": "alt, ctrl",
+        "key": "D1"
+      }
+    },
+    {
+      "id": "f87ec596-f602-440f-94f1-53843ef9a051",
+      "name": "fahhhhh",
+      "filePath": "C:\\FILE\\Download\\ABDM\\Music\\fahhhhh.mp3",
+      "volume": 1,
+      "mode": "overlap",
+      "hotkey": {
+        "modifiers": "alt, ctrl",
+        "key": "D2"
+      }
+    }
+  ]
+}

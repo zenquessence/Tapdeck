@@ -70,6 +70,9 @@ internal sealed class FakeProfileStore : IProfileStore
 
     public List<(string Path, Profile Profile)> Saved { get; } = [];
 
+    /// <summary>Thrown by <see cref="SaveAsync"/>, to test how the app copes with a profile file that cannot be written.</summary>
+    public Exception? ThrowOnSave { get; set; }
+
     public void Add(string path, Profile profile) => _files[path] = () => profile;
 
     public void AddFailure(string path, Exception exception) => _files[path] = () => throw exception;
@@ -88,6 +91,11 @@ internal sealed class FakeProfileStore : IProfileStore
 
     public Task SaveAsync(string path, Profile profile, CancellationToken cancellationToken = default)
     {
+        if (ThrowOnSave is not null)
+        {
+            throw ThrowOnSave;
+        }
+
         Saved.Add((path, profile));
         return Task.CompletedTask;
     }

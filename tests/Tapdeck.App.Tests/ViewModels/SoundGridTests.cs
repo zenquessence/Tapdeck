@@ -1,4 +1,4 @@
-using Tapdeck.App.Services;
+﻿using Tapdeck.App.Services;
 using Tapdeck.App.Tests.Fakes;
 using Tapdeck.App.ViewModels;
 using Tapdeck.Audio;
@@ -76,7 +76,7 @@ public class SoundGridTests
 
         Assert.True(viewModel.HasSounds);
         Assert.Equal("2 sounds", viewModel.SoundCountText);
-        Assert.Equal("Untitled \u00B7 2 sounds", viewModel.ProfileSummary);
+        Assert.Equal("Untitled * \u00B7 2 sounds", viewModel.ProfileSummary); // adding files marks the profile dirty
         Assert.Contains(nameof(MainViewModel.HasSounds), changed);
         Assert.Contains(nameof(MainViewModel.SoundCountText), changed);
         Assert.Contains(nameof(MainViewModel.ProfileSummary), changed);
