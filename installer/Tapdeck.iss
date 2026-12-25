@@ -37,7 +37,7 @@ UninstallDisplayName={#AppName}
 LicenseFile=..\LICENSE
 OutputDir={#OutputDir}
 OutputBaseFilename=Tapdeck-Setup-{#AppVersion}
-Compression=lzma2
+Compression=lzma2/ultra64
 SolidCompression=yes
 WizardStyle=modern
 ; Windows 10 or later, which is what .NET 10 supports.
