@@ -88,7 +88,7 @@ Five tasks remain, run strictly one after another. Each task ends with a manual 
   - Manual test for the user: assign hotkeys, minimize the app, press them in another program and hear the sound, press the stop-all key during playback, try plain "A" and see the rejection, register a combination in another app first and see the conflict warning.
   - Finish: build once, test once, report (under 15 lines). Then STOP.
 
-- [ ] 9. Profile commands, dirty tracking and lifecycle
+- [-] 9. Profile commands, dirty tracking and lifecycle
   - Objective: the complete save and load flow.
   - `ProfileSession` holds the current profile, its path and a dirty flag. New, Open, Save and Save As go through `IDialogService` (open and save file dialogs, and a Save / Don't Save / Cancel prompt). Profile commands must fit the compact top bar without clipping at 600 px: a single small "Profile" menu button (New, Open, Save, Save As) next to the profile name is preferred, or small buttons that wrap. The title or summary shows a dirty marker.
   - Any add, remove, rename, volume, mode or hotkey change sets the dirty flag. Save As clears it. A profile saved through `ProfileStore` keeps absolute paths and the current ids.
