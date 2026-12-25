@@ -42,6 +42,10 @@ public sealed class AudioEngine : IAudioEngine
     private string? _cableSelection;
     private string? _monitorResolvedId;
 
+    // Kept here, not on the outputs, so a level survives a change of device and a restart of the output.
+    private float _monitorVolume = 1f;
+    private float _cableVolume = 1f;
+
     private int _disposed;
 
     /// <summary>Creates the engine on the real Windows audio devices.</summary>
@@ -108,6 +112,25 @@ public sealed class AudioEngine : IAudioEngine
             }
         }
     }
+
+    public void SetOutputVolume(OutputRole role, float volume)
+    {
+        var level = float.IsNaN(volume) ? 0f : Math.Clamp(volume, 0f, 1f);
+
+        if (role == OutputRole.Monitor)
+        {
+            Volatile.Write(ref _monitorVolume, level);
+            Volatile.Read(ref _monitor)?.SetVolume(level);
+        }
+        else
+        {
+            Volatile.Write(ref _cableVolume, level);
+            Volatile.Read(ref _cable)?.SetVolume(level);
+        }
+    }
+
+    private float VolumeOf(OutputRole role) =>
+        role == OutputRole.Monitor ? Volatile.Read(ref _monitorVolume) : Volatile.Read(ref _cableVolume);
 
     public void StopAll()
     {
@@ -315,7 +338,7 @@ public sealed class AudioEngine : IAudioEngine
             await _library.EnsureRateAsync(rate).ConfigureAwait(false);
 
             var output = await Task.Run(
-                () => AudioOutput.Start(_playerFactory, device, rate, role, OnOutputStopped)).ConfigureAwait(false);
+                () => AudioOutput.Start(_playerFactory, device, rate, role, OnOutputStopped, VolumeOf(role))).ConfigureAwait(false);
 
             if (Volatile.Read(ref _disposed) != 0)
             {
@@ -324,6 +347,9 @@ public sealed class AudioEngine : IAudioEngine
             }
 
             Exchange(role, output);
+
+            // A level set while the device was opening was stored but had no output to reach. Catch up.
+            output.SetVolume(VolumeOf(role));
             SetStatus(new OutputStatus(role, OutputState.Running, device.Id, device.Name, issue));
         }
         catch (OutputPlayerException ex)

@@ -6,17 +6,28 @@ Tapdeck is a Windows soundboard (WPF, .NET 10). Sounds are tiles on a board, and
 
 - Drag and drop WAV, MP3 or FLAC files onto the window to add sounds.
 - Two outputs, a monitor and a cable. Every sound plays to both. If the cable is set to the same device as the monitor, the cable stays silent.
-- Per-sound volume and a play mode: Overlap (plays can stack) or Restart (the earlier play fades out as the new one starts).
+- A volume slider (0 to 100%) for each output, next to its device dropdown, that applies while you drag it. Per-sound volume and a play mode: Overlap (plays can stack) or Restart (the earlier play fades out as the new one starts).
 - Restart and Stop All fade the sound out over 5 ms.
 - Global hotkeys per sound, plus one for Stop All. With no modifier (Ctrl, Alt, Shift, Win) only F1 to F24 and the numpad keys are accepted.
 - Profiles are JSON files. Use New, Open, Save and Save As from the profile menu.
-- App settings (devices, Stop All hotkey, last profile) are stored in `%APPDATA%\Tapdeck\settings.json`.
+- App settings (devices, output volumes, Stop All hotkey, last profile) are stored in `%APPDATA%\Tapdeck\settings.json`.
+
+## Download and install
+
+Tapdeck v1.0.0 comes in two forms:
+
+- **Tapdeck-Setup-1.0.0.exe**: the installer. Run it and follow the steps. It installs for your user only, needs no administrator rights, and adds a Start Menu entry. A desktop shortcut is optional. Tapdeck does not update itself, so to update, run a newer installer. To remove it, use Windows Settings > Apps. Uninstalling keeps your settings and profiles.
+- **Tapdeck-v1.0.0-win-x64.zip**: the portable version. Unzip it anywhere and run `Tapdeck.App.exe`. Nothing is installed.
+
+Both are self-contained, so you do not need to install .NET. Windows 10 or later, 64-bit.
+
+Tapdeck does not include a virtual audio cable. To use the cable output, install one such as [VB-Cable](https://vb-audio.com/Cable/) yourself, then pick it in the Cable dropdown.
 
 ## Requirements
 
 - Windows.
 - A virtual audio cable, such as VB-Cable, if you want to use the cable output. Tapdeck does not include one.
-- To build: the .NET 10 SDK.
+- To build: the .NET 10 SDK. To build the installer, also [Inno Setup 6](https://jrsoftware.org/isinfo.php).
 
 ## Build and run
 
@@ -27,6 +38,13 @@ dotnet test --solution Tapdeck.slnx
 ```
 
 `global.json` selects the Microsoft.Testing.Platform runner for `dotnet test`, so the solution is passed with `--solution`.
+
+## Publish and build the installer
+```
+dotnet publish src/Tapdeck.App -c Release -r win-x64 --self-contained true -o D:\Tapdeck-release
+ISCC installer\Tapdeck.iss
+```
+The installer script reads the published files from `D:\Tapdeck-release` and writes `D:\Tapdeck-Setup-1.0.0.exe`. Pass `/DSourceDir=...` or `/DOutputDir=...` to ISCC to change either folder.
 
 ## License
 

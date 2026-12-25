@@ -170,6 +170,11 @@ internal sealed class FakeAudioEngine : IAudioEngine
         }
     }
 
+    /// <summary>Every output level that was set, in order.</summary>
+    public List<(OutputRole Role, float Volume)> Volumes { get; } = [];
+
+    public void SetOutputVolume(OutputRole role, float volume) => Volumes.Add((role, volume));
+
     public void StopAll() => StopAllCount++;
 
     public void Dispose()

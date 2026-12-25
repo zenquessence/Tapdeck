@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Tapdeck.App.Services;
 using Tapdeck.Audio;
+using Tapdeck.Core.Settings;
 
 namespace Tapdeck.App.ViewModels;
 
@@ -21,6 +22,10 @@ public sealed class OutputSelectorViewModel : ObservableObject
     private bool _isDropDownOpen;
     private bool _suppressUserChange;
     private OutputStatus _status;
+    private double _volumePercent;
+    private bool _volumeSaving;
+    private bool _volumeSavePending;
+    private Task _volumeSaveTask = Task.CompletedTask;
 
     public OutputSelectorViewModel(
         OutputRole role,
@@ -40,6 +45,7 @@ public sealed class OutputSelectorViewModel : ObservableObject
         _warnings = warnings;
         _dispatcher = dispatcher;
         _status = engine.GetStatus(role);
+        _volumePercent = SavedVolumePercent;
 
         engine.OutputStatusChanged += OnEngineStatusChanged;
     }
@@ -93,9 +99,52 @@ public sealed class OutputSelectorViewModel : ObservableObject
         private set => SetProperty(ref _status, value);
     }
 
+    /// <summary>
+    /// This output's level as a whole percentage, 0 to 100. Setting it from the slider applies it to the engine at once, so it is
+    /// heard while the slider moves, and then saves it. Saves that pile up during a drag are merged into one write of the last value.
+    /// </summary>
+    public double VolumePercent
+    {
+        get => _volumePercent;
+        set
+        {
+            if (double.IsNaN(value))
+            {
+                return;
+            }
+
+            var percent = Math.Clamp(Math.Round(value), 0, AppSettings.MaxVolumePercent);
+            if (!SetProperty(ref _volumePercent, percent))
+            {
+                return;
+            }
+
+            _engine.SetOutputVolume(Role, VolumeLevel);
+
+            if (_volumeSaving)
+            {
+                _volumeSavePending = true;
+            }
+            else
+            {
+                _volumeSaveTask = SaveVolumeAsync();
+            }
+        }
+    }
+
+    /// <summary>Finishes when the volume saves started so far are done. For tests.</summary>
+    public Task PendingVolumeSave => _volumeSaveTask;
+
+    private float VolumeLevel => (float)(_volumePercent / 100d);
+
     private string WarningKey => $"output:{Role}";
 
     private string? SavedDeviceId => Role == OutputRole.Monitor ? _settings.Current.MonitorDeviceId : _settings.Current.CableDeviceId;
+
+    private int SavedVolumePercent => Math.Clamp(
+        Role == OutputRole.Monitor ? _settings.Current.MonitorVolumePercent : _settings.Current.CableVolumePercent,
+        0,
+        AppSettings.MaxVolumePercent);
 
     private string? SavedDeviceName => Role == OutputRole.Monitor ? _settings.Current.MonitorDeviceName : _settings.Current.CableDeviceName;
 
@@ -105,6 +154,9 @@ public sealed class OutputSelectorViewModel : ObservableObject
     public async Task InitializeAsync(CancellationToken cancellationToken = default)
     {
         RefreshChoices();
+
+        // Before the device opens, so the first sound is already at the saved level.
+        _engine.SetOutputVolume(Role, VolumeLevel);
 
         try
         {
@@ -278,6 +330,44 @@ public sealed class OutputSelectorViewModel : ObservableObject
                 "settings-save",
                 $"Your device choice couldn't be saved ({ex.Message}). It will apply until you close Tapdeck.",
                 dismissible: true);
+        }
+    }
+
+    /// <summary>
+    /// Saves the volume. Only one save runs at a time. If the volume moves meanwhile, the save goes round again with the latest
+    /// value, so a drag writes the file a few times, not once per step. A failure is a warning, and the level stays in effect.
+    /// </summary>
+    private async Task SaveVolumeAsync()
+    {
+        _volumeSaving = true;
+        try
+        {
+            do
+            {
+                _volumeSavePending = false;
+                var percent = (int)_volumePercent;
+
+                try
+                {
+                    await _settings.UpdateAsync(s => Role == OutputRole.Monitor
+                        ? s with { MonitorVolumePercent = percent }
+                        : s with { CableVolumePercent = percent });
+
+                    _warnings.Clear("settings-save");
+                }
+                catch (Exception ex)
+                {
+                    _warnings.Set(
+                        "settings-save",
+                        $"Your volume setting couldn't be saved ({ex.Message}). It will apply until you close Tapdeck.",
+                        dismissible: true);
+                }
+            }
+            while (_volumeSavePending);
+        }
+        finally
+        {
+            _volumeSaving = false;
         }
     }
 

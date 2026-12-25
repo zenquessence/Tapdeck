@@ -49,9 +49,10 @@ internal sealed class AudioOutput : IDisposable
         AudioDeviceInfo device,
         int sampleRate,
         OutputRole role,
-        Action<AudioOutput, OutputPlayerException?> onStopped)
+        Action<AudioOutput, OutputPlayerException?> onStopped,
+        float volume = 1f)
     {
-        var mixer = new OutputMixer(sampleRate);
+        var mixer = new OutputMixer(sampleRate, volume);
         var player = factory.Create(device.Id, role);
         var output = new AudioOutput(device, sampleRate, mixer, player, onStopped);
 
@@ -74,6 +75,9 @@ internal sealed class AudioOutput : IDisposable
         Mixer.Play(clip.Id, clip.GetBuffer(SampleRate), gain, mode);
 
     public void StopAll() => Mixer.StopAll();
+
+    /// <summary>Sets the level of this whole output, 0 to 1.</summary>
+    public void SetVolume(float volume) => Mixer.SetVolume(volume);
 
     public void Dispose() => _player.Dispose();
 

@@ -32,10 +32,17 @@ internal sealed class OutputMixer : ISampleProvider
 
     private int _activeVoiceCount;
 
+    // The output level. _targetVolume is written from any thread. _appliedVolume is where the audio thread has got to.
+    private float _targetVolume;
+    private float _appliedVolume;
+
     /// <param name="sampleRate">The device's sample rate. Every buffer passed to <see cref="Play"/> must be at this rate.</param>
-    public OutputMixer(int sampleRate)
+    /// <param name="volume">The starting output level, 0 to 1.</param>
+    public OutputMixer(int sampleRate, float volume = 1f)
     {
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(sampleRate, 0);
+
+        _targetVolume = _appliedVolume = ClampVolume(volume);
 
         WaveFormat = WaveFormat.CreateIeeeFloatWaveFormat(sampleRate, 2);
         _fadeFrames = (int)Math.Max(1L, (long)sampleRate * AudioConstants.StopFadeMilliseconds / 1000);
@@ -51,6 +58,9 @@ internal sealed class OutputMixer : ISampleProvider
     /// Safe to read from any thread.
     /// </summary>
     public int ActiveVoiceCount => Volatile.Read(ref _activeVoiceCount);
+
+    /// <summary>The level this output is heading to, 0 to 1. Safe to read from any thread.</summary>
+    public float Volume => Volatile.Read(ref _targetVolume);
 
     /// <summary>How many queued commands the audio thread has not taken yet. Safe to read from any thread.</summary>
     public int PendingCommandCount => _commands.Count;
@@ -77,6 +87,14 @@ internal sealed class OutputMixer : ISampleProvider
         _commands.Enqueue(new Command(CommandKind.Play, new Voice(soundId, samples, gain), mode));
     }
 
+    /// <summary>
+    /// Sets the level of this whole output (all sounds together), 0 to 1. Safe from any thread. It takes effect within the
+    /// next buffer and moves in a straight line across that buffer, so a drag on a slider does not click.
+    /// </summary>
+    public void SetVolume(float volume) => Volatile.Write(ref _targetVolume, ClampVolume(volume));
+
+    private static float ClampVolume(float volume) => float.IsNaN(volume) ? 0f : Math.Clamp(volume, 0f, 1f);
+
     /// <summary>Fades every sound that is playing to silence over <see cref="FadeFrames"/> frames. Sounds started afterwards play normally.</summary>
     public void StopAll() => _commands.Enqueue(new Command(CommandKind.StopAll, null, RetriggerMode.Overlap));
 
@@ -98,7 +116,13 @@ internal sealed class OutputMixer : ISampleProvider
                 MixInto(_voices[i], buffer, frames);
             }
 
+            ApplyVolume(buffer[..(frames * 2)], frames);
             Clamp(buffer[..(frames * 2)]);
+        }
+        else
+        {
+            // Nothing to scale, but keep up with the level so a sound that starts later does not fade in from an old one.
+            _appliedVolume = Volatile.Read(ref _targetVolume);
         }
 
         RemoveFinishedVoices();
@@ -209,6 +233,27 @@ internal sealed class OutputMixer : ISampleProvider
         }
 
         voice.Position += count;
+    }
+
+    /// <summary>Scales the mix by the output level, moving from the previous level to the current one across the buffer.</summary>
+    private void ApplyVolume(Span<float> samples, int frames)
+    {
+        var target = Volatile.Read(ref _targetVolume);
+        var start = _appliedVolume;
+        _appliedVolume = target;
+
+        if (start == 1f && target == 1f)
+        {
+            return;
+        }
+
+        var step = (target - start) / frames;
+        for (var i = 0; i < frames; i++)
+        {
+            var level = start + step * (i + 1);
+            samples[i * 2] *= level;
+            samples[i * 2 + 1] *= level;
+        }
     }
 
     private static void Clamp(Span<float> samples)

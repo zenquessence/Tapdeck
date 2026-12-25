@@ -112,6 +112,8 @@ public sealed class SettingsStore : ISettingsStore
         MonitorDeviceName = NullIfBlank(settings.MonitorDeviceName),
         CableDeviceId = NullIfBlank(settings.CableDeviceId),
         CableDeviceName = NullIfBlank(settings.CableDeviceName),
+        MonitorVolumePercent = Math.Clamp(settings.MonitorVolumePercent, 0, AppSettings.MaxVolumePercent),
+        CableVolumePercent = Math.Clamp(settings.CableVolumePercent, 0, AppSettings.MaxVolumePercent),
         LastProfilePath = NullIfBlank(settings.LastProfilePath),
         StopAllHotkey = ProfileNormalizer.NormalizeHotkey(settings.StopAllHotkey),
     };

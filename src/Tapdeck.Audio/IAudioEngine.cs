@@ -46,6 +46,14 @@ public interface IAudioEngine : IDisposable
     /// <param name="volume">Linear level, clamped to 0 to 1.</param>
     void Play(Guid soundId, float volume, RetriggerMode mode);
 
+    /// <summary>
+    /// Sets the level of one output, which scales everything that output plays and nothing the other output plays. It applies
+    /// at once to sounds already playing, is kept when the output changes device, and is applied again when the output starts.
+    /// Safe to call from any thread.
+    /// </summary>
+    /// <param name="volume">Linear level, clamped to 0 to 1. The default is 1.</param>
+    void SetOutputVolume(OutputRole role, float volume);
+
     /// <summary>Fades every sound to silence over <see cref="AudioConstants.StopFadeMilliseconds"/> milliseconds.</summary>
     void StopAll();
 }

@@ -18,6 +18,14 @@ public sealed record AppSettings
     /// <summary>Friendly name of the cable device, kept so a warning can name a device that is no longer present.</summary>
     public string? CableDeviceName { get; init; }
 
+    /// <summary>Level of the monitor output as a whole percentage, 0 to 100. A file without it means 100.</summary>
+    public int MonitorVolumePercent { get; init; } = MaxVolumePercent;
+
+    /// <summary>Level of the cable output as a whole percentage, 0 to 100. A file without it means 100.</summary>
+    public int CableVolumePercent { get; init; } = MaxVolumePercent;
+
+    public const int MaxVolumePercent = 100;
+
     public HotkeyGesture? StopAllHotkey { get; init; }
 
     /// <summary>The profile file to reopen at startup.</summary>
