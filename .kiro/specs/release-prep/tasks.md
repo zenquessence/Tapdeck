@@ -46,11 +46,11 @@ Release prep for Tapdeck v1.0.0. Tasks run strictly in order. The user's rules: 
   - Report only. Do not rewrite history, and do not delete anything
   - _Requirements: release prep step 5_
 
-- [-] 6. Build and test once, then commit
+- [x] 6. Build and test once, then commit
   - Run dotnet build once (0 warnings, 0 errors) and dotnet test once for the whole solution. Rerun only what fails. Then commit the release-prep changes with specific files staged. Do not push
   - _Requirements: release prep step 6_
 
-- [~] 7. Publish and zip
+- [x] 7. Publish and zip
   - Publish src/Tapdeck.App self-contained for win-x64, Release, to D:\Tapdeck-release (clean the folder first if it exists). Zip its contents to D:\Tapdeck-v1.0.0-win-x64.zip, replacing an old zip if present. Report the zip size
   - _Requirements: release prep step 7_
 
