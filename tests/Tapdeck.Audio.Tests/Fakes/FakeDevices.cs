@@ -108,9 +108,9 @@ internal sealed class FakeOutputPlayerFactory : IOutputPlayerFactory
     public FakeOutputPlayer RunningOn(string deviceId) =>
         Running.Single(p => p.DeviceId == deviceId);
 
-    public IOutputPlayer Create(string deviceId)
+    public IOutputPlayer Create(string deviceId, OutputRole role)
     {
-        var player = new FakeOutputPlayer(this, deviceId);
+        var player = new FakeOutputPlayer(this, deviceId, role);
         lock (_lock)
         {
             _created.Add(player);
@@ -150,13 +150,17 @@ internal sealed class FakeOutputPlayer : IOutputPlayer
     private volatile bool _stoppedByItself;
     private ISampleProvider? _source;
 
-    public FakeOutputPlayer(FakeOutputPlayerFactory factory, string deviceId)
+    public FakeOutputPlayer(FakeOutputPlayerFactory factory, string deviceId, OutputRole role)
     {
         _factory = factory;
         DeviceId = deviceId;
+        Role = role;
     }
 
     public string DeviceId { get; }
+
+    /// <summary>The role the engine passed to the factory when it created this player.</summary>
+    public OutputRole Role { get; }
 
     public bool Disposed => _disposed;
 

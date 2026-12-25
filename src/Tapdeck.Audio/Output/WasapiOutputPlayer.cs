@@ -8,32 +8,34 @@ namespace Tapdeck.Audio.Output;
 
 internal sealed class WasapiOutputPlayerFactory : IOutputPlayerFactory
 {
-    public IOutputPlayer Create(string deviceId) => new WasapiOutputPlayer(deviceId);
+    public IOutputPlayer Create(string deviceId, OutputRole role) =>
+        new WasapiOutputPlayer(deviceId, WasapiPlayerSettings.For(role));
 }
 
 /// <summary>
 /// An <see cref="IOutputPlayer"/> on NAudio 3's <see cref="WasapiPlayer"/>, in shared mode.
 /// <para>
-/// Event-driven, MMCSS "Pro Audio" thread priority, plain shared mode at <see cref="LatencyMilliseconds"/>. Low latency
-/// (IAudioClient3) is deliberately not requested: it made the CABLE Input output crackle.
+/// Plain shared mode with the buffer length and MMCSS task given by <see cref="WasapiPlayerSettings"/> for the output's role.
+/// The monitor role uses event sync, a 30 ms buffer and MMCSS "Pro Audio". The cable role carries no settings, so the
+/// player is built with NAudio's stock defaults (only the device is set). Low latency (IAudioClient3) is deliberately
+/// never requested on either role.
 /// </para>
 /// </summary>
 internal sealed class WasapiOutputPlayer : IOutputPlayer
 {
-    public const int LatencyMilliseconds = 30;
-
-    public const string MmcssTaskName = "Pro Audio";
-
     private readonly string _deviceId;
+    private readonly WasapiPlayerSettings _settings;
     private MMDeviceEnumerator? _enumerator;
     private MMDevice? _device;
     private WasapiPlayer? _player;
     private int _disposed;
 
-    public WasapiOutputPlayer(string deviceId)
+    public WasapiOutputPlayer(string deviceId, WasapiPlayerSettings settings)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(deviceId);
+        ArgumentNullException.ThrowIfNull(settings);
         _deviceId = deviceId;
+        _settings = settings;
     }
 
     public event EventHandler<OutputPlayerStoppedEventArgs>? Stopped;
@@ -47,12 +49,20 @@ internal sealed class WasapiOutputPlayer : IOutputPlayer
             _enumerator = new MMDeviceEnumerator();
             _device = _enumerator.GetDevice(_deviceId);
 
-            var player = new WasapiPlayerBuilder()
-                .WithDevice(_device)
-                .WithEventSync()
-                .WithLatency(LatencyMilliseconds)
-                .WithMmcssThreadPriority(MmcssTaskName)
-                .Build();
+            // With no latency and no MMCSS task this is exactly new WasapiPlayerBuilder().WithDevice(device).Build().
+            var builder = new WasapiPlayerBuilder().WithDevice(_device);
+            if (_settings.LatencyMilliseconds is { } latency)
+            {
+                builder = builder.WithEventSync();
+                builder = builder.WithLatency(latency);
+            }
+
+            if (_settings.MmcssTaskName is { } mmcssTaskName)
+            {
+                builder = builder.WithMmcssThreadPriority(mmcssTaskName);
+            }
+
+            var player = builder.Build();
 
             _player = player;
             player.PlaybackStopped += OnPlaybackStopped;
@@ -61,7 +71,8 @@ internal sealed class WasapiOutputPlayer : IOutputPlayer
 
             // The latency NAudio reports is the one in use. LowLatencyActive is false when the driver refused low latency.
             Debug.WriteLine(
-                $"Output {_deviceId}: requested {LatencyMilliseconds} ms, reported {player.LatencyMilliseconds} ms, " +
+                $"Output {_deviceId}: requested {_settings.LatencyMilliseconds?.ToString() ?? "default"} ms, " +
+                $"MMCSS {_settings.MmcssTaskName ?? "default"}, reported {player.LatencyMilliseconds} ms, " +
                 $"low latency active: {player.LowLatencyActive}");
         }
         catch (Exception ex)

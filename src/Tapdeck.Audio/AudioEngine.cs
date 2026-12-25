@@ -315,7 +315,7 @@ public sealed class AudioEngine : IAudioEngine
             await _library.EnsureRateAsync(rate).ConfigureAwait(false);
 
             var output = await Task.Run(
-                () => AudioOutput.Start(_playerFactory, device, rate, OnOutputStopped)).ConfigureAwait(false);
+                () => AudioOutput.Start(_playerFactory, device, rate, role, OnOutputStopped)).ConfigureAwait(false);
 
             if (Volatile.Read(ref _disposed) != 0)
             {

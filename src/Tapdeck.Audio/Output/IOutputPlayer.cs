@@ -56,6 +56,9 @@ internal interface IOutputPlayer : IDisposable
 
 internal interface IOutputPlayerFactory
 {
-    /// <summary>Creates a player for a device. Does not open the device until <see cref="IOutputPlayer.Start"/>.</summary>
-    IOutputPlayer Create(string deviceId);
+    /// <summary>
+    /// Creates a player for a device, set up for the output <paramref name="role"/> it serves. Does not open the device
+    /// until <see cref="IOutputPlayer.Start"/>.
+    /// </summary>
+    IOutputPlayer Create(string deviceId, OutputRole role);
 }

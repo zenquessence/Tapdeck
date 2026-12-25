@@ -37,6 +37,7 @@ internal sealed class AudioOutput : IDisposable
     public OutputMixer Mixer { get; }
 
     /// <summary>Opens the device and starts playing silence, ready for sounds.</summary>
+    /// <param name="role">Which output this is. The player factory uses it to choose the player's settings.</param>
     /// <param name="onStopped">
     /// Called, on a background thread, when the player stops: a removed device, a driver error, or simply this output being
     /// disposed, because a player may announce that too. The owner decides whether it still cares. The engine does so by
@@ -47,10 +48,11 @@ internal sealed class AudioOutput : IDisposable
         IOutputPlayerFactory factory,
         AudioDeviceInfo device,
         int sampleRate,
+        OutputRole role,
         Action<AudioOutput, OutputPlayerException?> onStopped)
     {
         var mixer = new OutputMixer(sampleRate);
-        var player = factory.Create(device.Id);
+        var player = factory.Create(device.Id, role);
         var output = new AudioOutput(device, sampleRate, mixer, player, onStopped);
 
         player.Stopped += output.OnPlayerStopped;
