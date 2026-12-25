@@ -33,6 +33,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private SoundTileViewModel? _selected;
     private HotkeyGesture? _stopAllHotkey;
     private bool _hotkeysStarted;
+    private bool _keepRunningInTray;
 
     /// <param name="profileStore">Reads and writes profile files. Null turns the profile commands off (tests that are not about them).</param>
     /// <param name="dialogs">The file and prompt dialogs for the profile commands. Null turns the profile commands off.</param>
@@ -59,6 +60,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _timeProvider = timeProvider ?? TimeProvider.System;
         _settings = settings;
         _stopAllHotkey = startup.Settings.StopAllHotkey;
+        _keepRunningInTray = startup.Settings.KeepRunningInTray;
 
         _profileStore = profileStore;
         _dialogs = dialogs;
@@ -199,6 +201,21 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>
+    /// When on (the default), closing or minimizing the window hides it to the tray and the app keeps running. Saved in the app
+    /// settings. The window and tray read it when the user closes or minimizes, so a change applies at once.
+    /// </summary>
+    public bool KeepRunningInTray
+    {
+        get => _keepRunningInTray;
+        set
+        {
+            if (SetProperty(ref _keepRunningInTray, value))
+            {
+                _ = SaveKeepRunningInTrayAsync(value);
+            }
+        }
+    }
     /// <summary>Runs when a hotkey capture box gets focus: unregisters every hotkey so the keystroke reaches the box.</summary>
     public IRelayCommand SuspendHotkeysCommand { get; }
 
@@ -652,6 +669,21 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         }
     }
 
+    private async Task SaveKeepRunningInTrayAsync(bool value)
+    {
+        try
+        {
+            await _settings.UpdateAsync(s => s with { KeepRunningInTray = value });
+            Warnings.Clear("settings-save");
+        }
+        catch (Exception ex)
+        {
+            Warnings.Set(
+                "settings-save",
+                $"Your Keep running in tray choice couldn't be saved ({ex.Message}). It will apply until you close Tapdeck.",
+                dismissible: true);
+        }
+    }
     private void SelectSound(SoundTileViewModel? tile)
     {
         // Only a tile still on the board can be edited.

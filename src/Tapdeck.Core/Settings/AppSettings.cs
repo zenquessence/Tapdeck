@@ -30,4 +30,10 @@ public sealed record AppSettings
 
     /// <summary>The profile file to reopen at startup.</summary>
     public string? LastProfilePath { get; init; }
+
+    /// <summary>
+    /// True (the default, and what a file from before this setting means) when closing or minimizing the window hides it to
+    /// the tray instead, so hotkeys and audio keep working. False makes close exit and minimize go to the taskbar.
+    /// </summary>
+    public bool KeepRunningInTray { get; init; } = true;
 }

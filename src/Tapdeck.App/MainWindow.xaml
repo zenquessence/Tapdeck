@@ -223,6 +223,12 @@
                         VerticalAlignment="Bottom"
                         Content="Stop All"
                         Command="{Binding StopAllCommand}" />
+                <CheckBox Margin="14,0,0,10"
+                          VerticalAlignment="Bottom"
+                          Content="Keep running in tray"
+                          IsChecked="{Binding KeepRunningInTray}"
+                          ToolTip="Closing or minimizing hides Tapdeck to the tray. Hotkeys and sounds keep working. Exit from the tray icon."
+                          AutomationProperties.Name="Keep running in tray" />
             </WrapPanel>
         </Border>
 

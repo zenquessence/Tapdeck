@@ -14,10 +14,23 @@ public partial class App : Application
 {
     private AudioEngine? _engine;
     private MainViewModel? _viewModel;
+    private SingleInstance? _instance;
+    private TrayShell? _shell;
 
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+
+        _instance = SingleInstance.TryAcquire();
+        if (_instance is null)
+        {
+            // Tapdeck is already running; TryAcquire has asked that copy to show its window.
+            Shutdown(0);
+            return;
+        }
+
+        _instance.ShowRequested += () => Dispatcher.BeginInvoke(() => _shell?.Open());
+        SessionEnding += (_, _) => _shell?.OnSessionEnding();
 
         try
         {
@@ -41,6 +54,17 @@ public partial class App : Application
             MainWindow = window;
             window.Show();
 
+            // The tray icon reads the setting live, so toggling Keep running in tray takes effect without a restart.
+            _shell = new TrayShell(
+                new NativeTrayIcon(),
+                window,
+                () => viewModel.KeepRunningInTray,
+                () => viewModel.IsDirty,
+                viewModel.ConfirmCloseAsync,
+                () => viewModel.StopAllCommand.Execute(null),
+                Shutdown);
+            window.Shell = _shell;
+
             // After the window is up: opening the devices can take a moment and must not hold the window back.
             await viewModel.InitializeAsync();
         }
@@ -59,8 +83,10 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        _shell?.Dispose(); // removes the tray icon
         _viewModel?.Dispose(); // unregisters the global hotkeys
         _engine?.Dispose();
+        _instance?.Dispose();
         base.OnExit(e);
     }
 }

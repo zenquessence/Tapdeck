@@ -10,14 +10,16 @@ Tapdeck is a Windows soundboard (WPF, .NET 10). Sounds are tiles on a board, and
 - Restart and Stop All fade the sound out over 5 ms.
 - Global hotkeys per sound, plus one for Stop All. With no modifier (Ctrl, Alt, Shift, Win) only F1 to F24 and the numpad keys are accepted.
 - Profiles are JSON files. Use New, Open, Save and Save As from the profile menu.
-- App settings (devices, output volumes, Stop All hotkey, last profile) are stored in `%APPDATA%\Tapdeck\settings.json`.
+- Closing or minimizing the window hides Tapdeck to the system tray, so hotkeys and sounds keep working. Double-click the tray icon to open it. Its menu has Open, Stop All and Exit. Exit asks about unsaved changes first. Untick **Keep running in tray** in the top bar to make close exit and minimize use the taskbar instead. The tray icon stays either way.
+- Only one copy runs at a time. Starting Tapdeck again shows the window of the running copy.
+- App settings (devices, output volumes, Stop All hotkey, last profile, Keep running in tray) are stored in `%APPDATA%\Tapdeck\settings.json`.
 
 ## Download and install
 
-Tapdeck v1.0.0 comes in two forms:
+Tapdeck v1.1.0 comes in two forms:
 
-- **Tapdeck-Setup-1.0.0.exe**: the installer. Run it and follow the steps. It installs for your user only, needs no administrator rights, and adds a Start Menu entry. A desktop shortcut is optional. Tapdeck does not update itself, so to update, run a newer installer. To remove it, use Windows Settings > Apps. Uninstalling keeps your settings and profiles.
-- **Tapdeck-v1.0.0-win-x64.zip**: the portable version. Unzip it anywhere and run `Tapdeck.App.exe`. Nothing is installed.
+- **Tapdeck-Setup-1.1.0.exe**: the installer. Run it and follow the steps. It installs for your user only, needs no administrator rights, and adds a Start Menu entry. A desktop shortcut is optional. Tapdeck does not update itself, so to update, run a newer installer. Setup and the uninstaller ask you to exit Tapdeck first if it is running, which may be only a tray icon: right-click the icon and choose Exit. To remove it, use Windows Settings > Apps. Uninstalling keeps your settings and profiles.
+- **Tapdeck-v1.1.0-win-x64.zip**: the portable version. Unzip it anywhere and run `Tapdeck.App.exe`. Nothing is installed.
 
 Both are self-contained, so you do not need to install .NET. Windows 10 or later, 64-bit.
 
@@ -44,7 +46,7 @@ dotnet test --solution Tapdeck.slnx
 dotnet publish src/Tapdeck.App -c Release -r win-x64 --self-contained true -o D:\Tapdeck-release
 ISCC installer\Tapdeck.iss
 ```
-The installer script reads the published files from `D:\Tapdeck-release` and writes `D:\Tapdeck-Setup-1.0.0.exe`. Pass `/DSourceDir=...` or `/DOutputDir=...` to ISCC to change either folder.
+The installer script reads the published files from `D:\Tapdeck-release` and writes `D:\Tapdeck-Setup-1.1.0.exe`. Pass `/DSourceDir=...` or `/DOutputDir=...` to ISCC to change either folder.
 
 ## License
 
