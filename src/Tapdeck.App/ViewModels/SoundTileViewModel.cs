@@ -20,12 +20,16 @@ public enum SoundTileState
 /// <summary>
 /// One sound button in the grid. Starts <see cref="SoundTileState.Loading"/>; <see cref="LoadAsync"/> decodes the clip through the
 /// engine and moves it to Ready or Broken. Clicking plays the sound (only when Ready) and flashes the tile briefly. Dropping a file
-/// on the tile relinks it. Use from the UI thread only. Nothing here throws: every failure is a Broken tile or a warning.
+/// on the tile relinks it. The edit panel changes the name, volume and mode; those apply to the next trigger. Use from the UI
+/// thread only. Nothing here throws: every failure is a Broken tile or a warning.
 /// </summary>
 public sealed class SoundTileViewModel : ObservableObject
 {
     /// <summary>How long the tile stays highlighted after a trigger.</summary>
     public static readonly TimeSpan FlashDuration = TimeSpan.FromMilliseconds(150);
+
+    private const string LoadingText = "Loading\u2026";
+    private const string FallbackName = "Untitled sound";
 
     private readonly IAudioEngine _engine;
     private readonly IUiDispatcher _dispatcher;
@@ -36,13 +40,16 @@ public sealed class SoundTileViewModel : ObservableObject
     private int _flashGeneration;
     private bool _isFlashing;
     private bool _isRelinking;
+    private bool _isRemoved;
+    private bool _isSelected;
 
+    private string _name;
+    private float _volume;
+    private PlaybackMode _mode;
     private string _filePath;
     private SoundTileState _state = SoundTileState.Loading;
     private string _statusText = LoadingText;
     private string? _failureMessage;
-
-    private const string LoadingText = "Loading\u2026";
 
     public SoundTileViewModel(
         SoundEntry entry,
@@ -58,9 +65,9 @@ public sealed class SoundTileViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(warnings);
 
         Id = entry.Id;
-        Name = entry.Name;
-        Volume = entry.Volume;
-        Mode = entry.Mode;
+        _name = NameOrFallback(entry.Name);
+        _volume = ClampVolume(entry.Volume);
+        _mode = entry.Mode;
         Hotkey = entry.Hotkey;
         _filePath = entry.FilePath;
 
@@ -71,16 +78,70 @@ public sealed class SoundTileViewModel : ObservableObject
 
         TriggerCommand = new RelayCommand(Trigger);
         ReplaceFileCommand = new AsyncRelayCommand<string[]>(paths => ReplaceFileAsync(paths));
+        SetModeCommand = new RelayCommand<PlaybackMode>(mode => Mode = mode);
     }
 
     public Guid Id { get; }
 
-    public string Name { get; }
+    /// <summary>The sound's name, without surrounding spaces. A blank name is refused and the previous name is kept.</summary>
+    public string Name
+    {
+        get => _name;
+        set
+        {
+            var trimmed = value?.Trim();
+            if (string.IsNullOrEmpty(trimmed))
+            {
+                // A sound always has a name. Raise the change again so a text box showing the blank text shows the name back.
+                OnPropertyChanged(nameof(Name));
+                return;
+            }
 
-    /// <summary>Linear gain, 0 to 1.</summary>
-    public float Volume { get; }
+            SetProperty(ref _name, trimmed);
+        }
+    }
 
-    public PlaybackMode Mode { get; }
+    /// <summary>Linear gain, 0 to 1. Values outside that range are clamped; NaN is ignored.</summary>
+    public float Volume
+    {
+        get => _volume;
+        set
+        {
+            if (float.IsNaN(value))
+            {
+                return;
+            }
+
+            if (SetProperty(ref _volume, ClampVolume(value)))
+            {
+                OnPropertyChanged(nameof(VolumePercent));
+            }
+        }
+    }
+
+    /// <summary>The volume as a whole percentage, 0 to 100. The edit panel's slider works in this unit.</summary>
+    public double VolumePercent
+    {
+        get => Math.Round(Volume * 100d);
+        set => Volume = (float)(value / 100d);
+    }
+
+    public PlaybackMode Mode
+    {
+        get => _mode;
+        set
+        {
+            if (SetProperty(ref _mode, value))
+            {
+                OnPropertyChanged(nameof(IsOverlapMode));
+                OnPropertyChanged(nameof(IsRestartMode));
+            }
+        }
+    }
+
+    public bool IsOverlapMode => Mode == PlaybackMode.Overlap;
+
+    public bool IsRestartMode => Mode == PlaybackMode.Restart;
 
     /// <summary>Kept for the hotkey tasks. Not used by the tile yet.</summary>
     public HotkeyGesture? Hotkey { get; }
@@ -124,6 +185,9 @@ public sealed class SoundTileViewModel : ObservableObject
         private set => SetProperty(ref _statusText, value);
     }
 
+    /// <summary>The full message for a broken tile, from the engine. Null when the tile is not broken or gave no message.</summary>
+    public string? FailureMessage => _failureMessage;
+
     /// <summary>
     /// The tile's tooltip. A broken tile gets the full message, the file path and a hint to relink; other tiles show the path.
     /// </summary>
@@ -155,6 +219,13 @@ public sealed class SoundTileViewModel : ObservableObject
         private set => SetProperty(ref _isFlashing, value);
     }
 
+    /// <summary>True while the edit panel is showing this tile. Set by the main view model, which keeps one tile selected at most.</summary>
+    public bool IsSelected
+    {
+        get => _isSelected;
+        internal set => SetProperty(ref _isSelected, value);
+    }
+
     /// <summary>Plays the sound. Does nothing while the tile is loading or broken.</summary>
     public IRelayCommand TriggerCommand { get; }
 
@@ -164,15 +235,23 @@ public sealed class SoundTileViewModel : ObservableObject
     /// </summary>
     public IAsyncRelayCommand<string[]> ReplaceFileCommand { get; }
 
+    /// <summary>Sets <see cref="Mode"/> from the edit panel's segmented toggle.</summary>
+    public IRelayCommand<PlaybackMode> SetModeCommand { get; }
+
     // ---- Loading -----------------------------------------------------------------------------------------------
 
     /// <summary>Decodes the tile's file through the engine and sets the tile to Ready or Broken. Never throws.</summary>
     public async Task LoadAsync(CancellationToken cancellationToken = default)
     {
+        if (_isRemoved)
+        {
+            return;
+        }
+
         var result = await TryLoadAsync(FilePath, cancellationToken);
         if (result is null)
         {
-            return; // cancelled, or the app is closing
+            return; // cancelled, the app is closing, or the sound was removed while loading
         }
 
         if (result.Succeeded)
@@ -183,6 +262,18 @@ public sealed class SoundTileViewModel : ObservableObject
         {
             SetBroken(result.Failure, result.Message);
         }
+    }
+
+    /// <summary>
+    /// Called when the sound is removed from the board. Clears this tile's relink warning and stops the flash timer. A load
+    /// still in flight will drop its clip when it finishes, because the engine would otherwise keep a sound nobody can play.
+    /// </summary>
+    public void Detach()
+    {
+        _isRemoved = true;
+        _flashTimer?.Dispose();
+        _flashTimer = null;
+        _warnings.Clear(RelinkWarningKey);
     }
 
     // ---- Relinking ---------------------------------------------------------------------------------------------
@@ -212,7 +303,7 @@ public sealed class SoundTileViewModel : ObservableObject
             var result = await TryLoadAsync(newPath, cancellationToken);
             if (result is null)
             {
-                return; // cancelled, or the app is closing
+                return; // cancelled, the app is closing, or the sound was removed while loading
             }
 
             if (!result.Succeeded)
@@ -238,12 +329,16 @@ public sealed class SoundTileViewModel : ObservableObject
     private static string ReasonFor(ClipLoadResult result) =>
         string.IsNullOrWhiteSpace(result.Message) ? StatusFor(result.Failure) : result.Message;
 
-    /// <summary>Asks the engine to load. Returns null when cancelled or the app is closing; an engine failure becomes a failed result.</summary>
+    /// <summary>
+    /// Asks the engine to load. Returns null when cancelled, when the app is closing, or when the sound was removed while the load
+    /// ran (in which case the clip the engine just stored is dropped again). An engine failure becomes a failed result.
+    /// </summary>
     private async Task<ClipLoadResult?> TryLoadAsync(string path, CancellationToken cancellationToken)
     {
+        ClipLoadResult result;
         try
         {
-            return await _engine.LoadClipAsync(Id, path, cancellationToken);
+            result = await _engine.LoadClipAsync(Id, path, cancellationToken);
         }
         catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException)
         {
@@ -251,8 +346,16 @@ public sealed class SoundTileViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            return ClipLoadResult.Failed(ClipLoadFailure.UnsupportedOrCorrupt, ex.Message);
+            result = ClipLoadResult.Failed(ClipLoadFailure.UnsupportedOrCorrupt, ex.Message);
         }
+
+        if (_isRemoved)
+        {
+            _engine.RemoveClip(Id);
+            return null;
+        }
+
+        return result;
     }
 
     private void SetReady()
@@ -268,6 +371,7 @@ public sealed class SoundTileViewModel : ObservableObject
         _failureMessage = string.IsNullOrWhiteSpace(message) ? null : message;
         State = SoundTileState.Broken;
         StatusText = StatusFor(failure);
+        OnPropertyChanged(nameof(FailureMessage));
         OnPropertyChanged(nameof(ToolTipText));
     }
 
@@ -278,6 +382,14 @@ public sealed class SoundTileViewModel : ObservableObject
         ClipLoadFailure.OutOfMemory => "Too large to load",
         _ => "Can't read this file",
     };
+
+    private static string NameOrFallback(string? name)
+    {
+        var trimmed = name?.Trim();
+        return string.IsNullOrEmpty(trimmed) ? FallbackName : trimmed;
+    }
+
+    private static float ClampVolume(float volume) => float.IsNaN(volume) ? 1f : Math.Clamp(volume, 0f, 1f);
 
     // ---- Playing -----------------------------------------------------------------------------------------------
 

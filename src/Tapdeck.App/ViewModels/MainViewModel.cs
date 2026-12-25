@@ -18,6 +18,7 @@ public sealed class MainViewModel : ObservableObject
     private readonly IUiDispatcher _dispatcher;
     private readonly TimeProvider _timeProvider;
     private readonly List<SoundTileViewModel> _startupTiles;
+    private SoundTileViewModel? _selected;
 
     public MainViewModel(
         StartupState startup,
@@ -59,6 +60,15 @@ public sealed class MainViewModel : ObservableObject
             paths => AddFilesAsync(paths ?? []),
             AsyncRelayCommandOptions.AllowConcurrentExecutions);
         StopAllCommand = new RelayCommand(_engine.StopAll);
+        SelectSoundCommand = new RelayCommand<SoundTileViewModel>(SelectSound);
+        CloseEditCommand = new RelayCommand(() => Selected = null);
+        RemoveSelectedCommand = new RelayCommand(() =>
+        {
+            if (Selected is { } tile)
+            {
+                RemoveSound(tile);
+            }
+        });
 
         if (!string.IsNullOrWhiteSpace(startup.Notice))
         {
@@ -94,6 +104,43 @@ public sealed class MainViewModel : ObservableObject
 
     /// <summary>Fades every sound out.</summary>
     public IRelayCommand StopAllCommand { get; }
+
+    /// <summary>The tile the edit panel is showing, or null when the panel is closed.</summary>
+    public SoundTileViewModel? Selected
+    {
+        get => _selected;
+        private set
+        {
+            var previous = _selected;
+            if (!SetProperty(ref _selected, value))
+            {
+                return;
+            }
+
+            if (previous is not null)
+            {
+                previous.IsSelected = false;
+            }
+
+            if (value is not null)
+            {
+                value.IsSelected = true;
+            }
+
+            OnPropertyChanged(nameof(HasSelection));
+        }
+    }
+
+    public bool HasSelection => Selected is not null;
+
+    /// <summary>Right-clicking a tile calls this. Opens the edit panel on that tile.</summary>
+    public IRelayCommand<SoundTileViewModel> SelectSoundCommand { get; }
+
+    /// <summary>Closes the edit panel. Bound to its close button and to Esc.</summary>
+    public IRelayCommand CloseEditCommand { get; }
+
+    /// <summary>Removes the tile the edit panel is showing.</summary>
+    public IRelayCommand RemoveSelectedCommand { get; }
 
     /// <summary>
     /// Brings both outputs up on the saved devices, then loads the startup profile's sounds. The monitor goes first so the cable
@@ -142,6 +189,32 @@ public sealed class MainViewModel : ObservableObject
 
     private SoundTileViewModel CreateTile(SoundEntry entry) =>
         new(entry, _engine, _dispatcher, _timeProvider, Warnings);
+
+    private void SelectSound(SoundTileViewModel? tile)
+    {
+        // Only a tile still on the board can be edited.
+        if (tile is not null && Sounds.Contains(tile))
+        {
+            Selected = tile;
+        }
+    }
+
+    /// <summary>Forgets the sound in the engine, takes its tile off the grid and closes the edit panel if it was showing it.</summary>
+    private void RemoveSound(SoundTileViewModel tile)
+    {
+        if (!Sounds.Remove(tile))
+        {
+            return;
+        }
+
+        _engine.RemoveClip(tile.Id);
+        tile.Detach();
+
+        if (Selected == tile)
+        {
+            Selected = null;
+        }
+    }
 
     private void ReportSkipped(List<string> skipped)
     {

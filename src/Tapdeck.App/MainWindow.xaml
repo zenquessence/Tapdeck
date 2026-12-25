@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="clr-namespace:Tapdeck.App.ViewModels"
         xmlns:behaviors="clr-namespace:Tapdeck.App.Behaviors"
+        xmlns:core="clr-namespace:Tapdeck.Core.Profiles;assembly=Tapdeck.Core"
         x:Name="RootWindow"
         Title="{Binding Title}"
         Width="760"
@@ -86,6 +87,10 @@
         </DataTemplate>
     </Window.Resources>
 
+    <Window.InputBindings>
+        <KeyBinding Key="Escape" Command="{Binding CloseEditCommand}" />
+    </Window.InputBindings>
+
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -141,9 +146,16 @@
                           ItemsSource="{Binding Warnings.Items}" />
         </ScrollViewer>
 
-        <!-- Content: the sound grid, or the empty state while there are no sounds -->
+        <!-- Content: the sound grid (column 0), with the edit panel beside it (column 1) while a tile is selected -->
         <Grid Grid.Row="2">
-            <ScrollViewer Focusable="False"
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <!-- The grid gets fewer columns when the panel is open. Scrolls vertically. -->
+            <ScrollViewer Grid.Column="0"
+                          Focusable="False"
                           HorizontalScrollBarVisibility="Disabled"
                           VerticalScrollBarVisibility="Auto"
                           Visibility="{Binding HasSounds, Converter={StaticResource BoolToVisibility}}">
@@ -158,7 +170,7 @@
                 </ItemsControl>
             </ScrollViewer>
 
-            <Grid Margin="16">
+            <Grid Grid.Column="0" Margin="16">
                 <Grid.Style>
                     <Style TargetType="Grid">
                         <Setter Property="Visibility" Value="Collapsed" />
@@ -181,8 +193,114 @@
                            VerticalAlignment="Center" />
             </Grid>
 
+            <!-- Edit panel for the selected tile. Narrow, and scrolls when the window is shorter than the panel. Esc or the close button hides it. -->
+            <Border Grid.Column="1"
+                    Width="240"
+                    Background="{StaticResource SurfaceBrush}"
+                    BorderBrush="{StaticResource BorderBrush}"
+                    BorderThickness="1,0,0,0"
+                    Visibility="{Binding HasSelection, Converter={StaticResource BoolToVisibility}}">
+                <ScrollViewer Focusable="False"
+                              HorizontalScrollBarVisibility="Disabled"
+                              VerticalScrollBarVisibility="Auto">
+                    <!-- Everything in here is bound to the selected tile. -->
+                    <StackPanel Margin="12,12,12,14" DataContext="{Binding Selected}">
+                        <Grid Margin="0,0,0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Edit sound"
+                                       FontWeight="SemiBold"
+                                       VerticalAlignment="Center" />
+                            <Button Grid.Column="1"
+                                    Style="{StaticResource FlatButton}"
+                                    Content="&#x2715;"
+                                    ToolTip="Close (Esc)"
+                                    AutomationProperties.Name="Close edit panel"
+                                    Command="{Binding DataContext.CloseEditCommand, ElementName=RootWindow}" />
+                        </Grid>
+
+                        <TextBlock Text="Name" Style="{StaticResource FieldLabel}" />
+                        <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}"
+                                 AutomationProperties.Name="Sound name"
+                                 Margin="0,0,0,12" />
+
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Volume" Style="{StaticResource FieldLabel}" />
+                            <TextBlock Grid.Column="1"
+                                       Text="{Binding VolumePercent, StringFormat='{}{0:0}%'}"
+                                       Foreground="{StaticResource TextPrimaryBrush}"
+                                       FontSize="{StaticResource FontSizeCaption}" />
+                        </Grid>
+                        <Slider Minimum="0"
+                                Maximum="100"
+                                TickFrequency="1"
+                                IsSnapToTickEnabled="True"
+                                Value="{Binding VolumePercent}"
+                                AutomationProperties.Name="Volume"
+                                Margin="0,0,0,12" />
+
+                        <TextBlock Text="Mode" Style="{StaticResource FieldLabel}" />
+                        <Border Background="{StaticResource SurfaceRaisedBrush}"
+                                BorderBrush="{StaticResource BorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="6"
+                                Padding="2"
+                                Margin="0,0,0,4">
+                            <UniformGrid Columns="2">
+                                <RadioButton Style="{StaticResource SegmentButton}"
+                                             Content="Overlap"
+                                             ToolTip="Each trigger starts a new play on top of any play still sounding."
+                                             IsChecked="{Binding IsOverlapMode, Mode=OneWay}"
+                                             Command="{Binding SetModeCommand}"
+                                             CommandParameter="{x:Static core:PlaybackMode.Overlap}" />
+                                <RadioButton Style="{StaticResource SegmentButton}"
+                                             Content="Restart"
+                                             ToolTip="A trigger fades out the play already sounding, then starts again from the beginning."
+                                             IsChecked="{Binding IsRestartMode, Mode=OneWay}"
+                                             Command="{Binding SetModeCommand}"
+                                             CommandParameter="{x:Static core:PlaybackMode.Restart}" />
+                            </UniformGrid>
+                        </Border>
+                        <TextBlock Text="Changes apply to the next trigger."
+                                   Style="{StaticResource Hint}"
+                                   Margin="2,0,0,12" />
+
+                        <!-- Hotkey area goes here (Task 8). -->
+
+                        <TextBlock Text="File" Style="{StaticResource FieldLabel}" />
+                        <TextBlock Text="{Binding FilePath}"
+                                   TextWrapping="Wrap"
+                                   TextTrimming="None"
+                                   FontSize="{StaticResource FontSizeCaption}"
+                                   Foreground="{StaticResource TextSecondaryBrush}"
+                                   Margin="2,0,0,8" />
+                        <StackPanel Margin="2,0,0,12"
+                                    Visibility="{Binding IsBroken, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock Text="{Binding StatusText}"
+                                       Foreground="{StaticResource DangerBrush}"
+                                       FontWeight="SemiBold" />
+                            <TextBlock Text="{Binding FailureMessage}"
+                                       Style="{StaticResource Hint}"
+                                       Margin="0,2,0,0" />
+                        </StackPanel>
+
+                        <Button Style="{StaticResource DangerButton}"
+                                Content="Remove sound"
+                                HorizontalAlignment="Stretch"
+                                Command="{Binding DataContext.RemoveSelectedCommand, ElementName=RootWindow}" />
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+
             <!-- Shown while files are dragged over the window. Never takes mouse input, so it cannot steal the drop. -->
-            <Grid Margin="8"
+            <Grid Grid.ColumnSpan="2"
+                  Margin="8"
                   IsHitTestVisible="False"
                   Visibility="{Binding Path=(behaviors:FileDrop.IsDragOver), ElementName=RootWindow, Converter={StaticResource BoolToVisibility}}">
                 <Rectangle RadiusX="12"

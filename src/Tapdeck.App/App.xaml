@@ -10,6 +10,7 @@
                 <ResourceDictionary Source="Theme/ScrollBars.xaml" />
                 <ResourceDictionary Source="Theme/ComboBox.xaml" />
                 <ResourceDictionary Source="Theme/Tiles.xaml" />
+                <ResourceDictionary Source="Theme/EditPanel.xaml" />
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>
     </Application.Resources>

@@ -69,6 +69,10 @@
                         <Trigger Property="IsKeyboardFocused" Value="True">
                             <Setter TargetName="FocusRing" Property="Visibility" Value="Visible" />
                         </Trigger>
+                        <!-- The tile whose edit panel is open shows the same accent ring as keyboard focus. -->
+                        <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                            <Setter TargetName="FocusRing" Property="Visibility" Value="Visible" />
+                        </DataTrigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
@@ -82,6 +86,12 @@
                 ToolTip="{Binding ToolTipText}"
                 AutomationProperties.Name="{Binding Name}"
                 behaviors:FileDrop.Command="{Binding ReplaceFileCommand}">
+            <Button.InputBindings>
+                <!-- Right-click opens the edit panel on this tile. The command lives on the window's view model. -->
+                <MouseBinding Gesture="RightClick"
+                              Command="{Binding DataContext.SelectSoundCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                              CommandParameter="{Binding}" />
+            </Button.InputBindings>
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="*" />

@@ -10,6 +10,7 @@ internal sealed class FakeAudioEngine : IAudioEngine
     private readonly List<string> _calls = [];
     private readonly List<(Guid Id, string? Path)> _loads = [];
     private readonly List<(Guid Id, float Volume, RetriggerMode Mode)> _plays = [];
+    private readonly List<Guid> _removed = [];
 
     public List<AudioDeviceInfo> Devices { get; } = [];
 
@@ -129,8 +130,25 @@ internal sealed class FakeAudioEngine : IAudioEngine
             ?? ClipLoadResult.Success(new PreloadedClip(soundId, path ?? string.Empty, new float[4]));
     }
 
+    /// <summary>Every clip the app asked to forget, in order. A clip can appear twice if it was stored again after the first removal.</summary>
+    public IReadOnlyList<Guid> Removed
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _removed.ToList();
+            }
+        }
+    }
+
     public void RemoveClip(Guid soundId)
     {
+        lock (_lock)
+        {
+            _removed.Add(soundId);
+            _calls.Add($"remove:{soundId}");
+        }
     }
 
     public void Play(Guid soundId, float volume, RetriggerMode mode)

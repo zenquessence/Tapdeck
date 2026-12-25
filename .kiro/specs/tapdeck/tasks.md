@@ -66,7 +66,7 @@ Five tasks remain, run strictly one after another. Each task ends with a manual 
   - Manual test for the user: drop WAV, MP3 and FLAC files on the window, click a tile and hear it on the monitor, check the cable with the CABLE Output level meter or Discord's mic test (not "Listen to this device"), rename a file and restart to see a Broken tile, drop a file on it to relink, resize to 600 x 400 and confirm nothing clips and the top bar wraps.
   - Finish: build once, test once, then the report (under 15 lines). Then STOP.
 
-- [ ] 7. Edit panel: name, volume, overlap or restart, remove
+- [x] 7. Edit panel: name, volume, overlap or restart, remove
   - Objective: per-sound settings, honored by the engine, in a panel that fits the compact layout.
   - Right-click on a tile selects it and opens the edit panel directly (no intermediate menu). Esc or a close button hides it. Selecting another tile rebinds the panel. The panel is narrow (about 240 px), scrolls vertically when taller than the window, and must not clip at 600 x 400 (the grid simply gets fewer columns).
   - Contents: name text box, volume slider with a percent label (0 to 100, stored as 0.0 to 1.0, linear gain), an Overlap | Restart segmented toggle, the file path with the broken reason when applicable, and Remove. A hotkey area is added in Task 8, so leave room for it.
