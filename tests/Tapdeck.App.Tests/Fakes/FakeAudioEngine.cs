@@ -43,7 +43,18 @@ internal sealed class FakeAudioEngine : IAudioEngine
         }
     }
 
-    public IReadOnlyList<AudioDeviceInfo> GetRenderDevices() => Devices.ToList();
+    /// <summary>Thrown by <see cref="GetRenderDevices"/>, to test a device list that cannot be read.</summary>
+    public Exception? DeviceListThrows { get; set; }
+
+    public IReadOnlyList<AudioDeviceInfo> GetRenderDevices()
+    {
+        if (DeviceListThrows is not null)
+        {
+            throw DeviceListThrows;
+        }
+
+        return Devices.ToList();
+    }
 
     public OutputStatus GetStatus(OutputRole role) => Statuses[role];
 

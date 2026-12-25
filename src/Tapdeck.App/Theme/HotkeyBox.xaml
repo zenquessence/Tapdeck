@@ -36,6 +36,7 @@
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Foreground" Value="{StaticResource TextDisabledBrush}" />
                             <Setter Property="Cursor" Value="Arrow" />
+                            <Setter TargetName="Root" Property="Background" Value="{StaticResource SurfaceBrush}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>

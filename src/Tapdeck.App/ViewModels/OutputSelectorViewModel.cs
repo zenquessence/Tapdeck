@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Tapdeck.App.Services;
 using Tapdeck.Audio;
@@ -116,6 +115,10 @@ public sealed class OutputSelectorViewModel : ObservableObject
         {
             // The app is closing.
         }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            ReportEngineError($"Couldn't start the {Label.ToLowerInvariant()} output", ex);
+        }
     }
 
     // ---- The dropdown ------------------------------------------------------------------------------------------
@@ -127,7 +130,24 @@ public sealed class OutputSelectorViewModel : ObservableObject
     /// </summary>
     public void RefreshChoices()
     {
-        var wanted = BuildChoices(_engine.GetRenderDevices());
+        IReadOnlyList<AudioDeviceInfo> devices;
+        try
+        {
+            devices = _engine.GetRenderDevices();
+        }
+        catch (Exception ex)
+        {
+            // Keep the list as it is. The dropdown reads the devices again the next time it opens.
+            _warnings.Set(
+                $"{WarningKey}:devices",
+                $"Couldn't read the list of {Label.ToLowerInvariant()} devices: {ex.Message}",
+                dismissible: true);
+            return;
+        }
+
+        _warnings.Clear($"{WarningKey}:devices");
+
+        var wanted = BuildChoices(devices);
         var selection = FindSelection(wanted);
 
         if (Choices.SequenceEqual(wanted))
@@ -229,15 +249,16 @@ public sealed class OutputSelectorViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            _warnings.Set(
-                $"{WarningKey}:error",
-                $"Couldn't change the {Label.ToLowerInvariant()} device: {ex.Message}",
-                dismissible: true);
+            ReportEngineError($"Couldn't change the {Label.ToLowerInvariant()} device", ex);
         }
 
         await SaveChoiceAsync(choice);
     }
 
+    /// <summary>
+    /// Saves the choice. Any failure is a warning: this runs unobserved from the dropdown, so it must not throw. The choice
+    /// stays in effect for this session.
+    /// </summary>
     private async Task SaveChoiceAsync(DeviceChoice choice)
     {
         var id = choice.Kind is DeviceChoiceKind.Device or DeviceChoiceKind.NotConnected ? choice.Id : null;
@@ -251,13 +272,18 @@ public sealed class OutputSelectorViewModel : ObservableObject
 
             _warnings.Clear("settings-save");
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex)
         {
             _warnings.Set(
                 "settings-save",
                 $"Your device choice couldn't be saved ({ex.Message}). It will apply until you close Tapdeck.",
                 dismissible: true);
         }
+    }
+
+    private void ReportEngineError(string what, Exception ex)
+    {
+        _warnings.Set($"{WarningKey}:error", $"{what}: {ex.Message}", dismissible: true);
     }
 
     // ---- Status and warnings -----------------------------------------------------------------------------------
@@ -273,6 +299,11 @@ public sealed class OutputSelectorViewModel : ObservableObject
         catch (ObjectDisposedException)
         {
             // The app is closing.
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // The warning with the Retry button stays, so the user can try again.
+            ReportEngineError($"Couldn't retry the {Label.ToLowerInvariant()} output", ex);
         }
     }
 

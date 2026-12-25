@@ -377,6 +377,71 @@ public class OutputSelectorViewModelTests
         Assert.False(rig.Warnings.Contains("settings-save"));
     }
 
+    [Fact]
+    public async Task A_settings_failure_that_is_not_an_IO_error_is_a_warning_and_does_not_escape_the_choice()
+    {
+        var rig = new Rig();
+        await rig.Monitor.InitializeAsync(Ct);
+        rig.Store.ThrowOnSave = new InvalidOperationException("The settings store is in a bad state.");
+
+        await rig.Monitor.ApplyChoiceAsync(Choice(rig.Monitor, "Speakers")); // must not throw
+
+        var warning = rig.Warnings.Items.Single(w => w.Key == "settings-save");
+        Assert.Contains("bad state", warning.Message, StringComparison.Ordinal);
+        Assert.Equal("A", rig.Settings.Current.MonitorDeviceId);
+    }
+
+    [Fact]
+    public async Task An_unexpected_error_while_retrying_keeps_the_Retry_warning_and_reports_the_error()
+    {
+        var rig = new Rig();
+        await rig.Cable.InitializeAsync(Ct);
+        rig.Engine.Raise(new OutputStatus(OutputRole.Cable, OutputState.Faulted, "C", "CABLE Input", OutputIssue.DeviceRemoved));
+        rig.Engine.Throws = new InvalidOperationException("the driver stopped answering");
+
+        await rig.Warnings.Items.Single(w => w.Key == "output:Cable").ActionCommand!.ExecuteAsync(null); // must not throw
+
+        var error = rig.Warnings.Items.Single(w => w.Key == "output:Cable:error");
+        Assert.Contains("the driver stopped answering", error.Message, StringComparison.Ordinal);
+        Assert.Equal("Retry", rig.Warnings.Items.Single(w => w.Key == "output:Cable").ActionText);
+    }
+
+    [Fact]
+    public async Task An_unexpected_error_at_startup_is_a_warning_and_does_not_throw()
+    {
+        var rig = new Rig(new AppSettings { CableDeviceId = "C", CableDeviceName = "CABLE Input" });
+        rig.Engine.Throws = new InvalidOperationException("no audio service");
+
+        await rig.Cable.InitializeAsync(Ct); // must not throw, so the window still shows
+
+        var warning = Assert.Single(rig.Warnings.Items);
+        Assert.Equal("output:Cable:error", warning.Key);
+        Assert.Contains("Couldn't start the cable output", warning.Message, StringComparison.Ordinal);
+        Assert.Contains("no audio service", warning.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_device_list_that_cannot_be_read_is_a_warning_and_the_dropdown_keeps_its_list_then_recovers()
+    {
+        var rig = new Rig(new AppSettings { MonitorDeviceId = "B", MonitorDeviceName = "Headphones" });
+        await rig.Monitor.InitializeAsync(Ct);
+        var before = rig.Monitor.Choices.ToList();
+        rig.Engine.DeviceListThrows = new InvalidOperationException("The audio service is not running.");
+
+        rig.Monitor.IsDropDownOpen = true; // must not throw
+
+        Assert.Equal(before, rig.Monitor.Choices);
+        Assert.Equal("Headphones", rig.Monitor.SelectedChoice?.Name);
+        var warning = rig.Warnings.Items.Single(w => w.Key == "output:Monitor:devices");
+        Assert.Contains("audio service is not running", warning.Message, StringComparison.Ordinal);
+
+        rig.Engine.DeviceListThrows = null;
+        rig.Monitor.IsDropDownOpen = false;
+        rig.Monitor.IsDropDownOpen = true;
+
+        Assert.False(rig.Warnings.Contains("output:Monitor:devices"));
+    }
+
     // ---- Refreshing the list -----------------------------------------------------------------------------------
 
     [Fact]

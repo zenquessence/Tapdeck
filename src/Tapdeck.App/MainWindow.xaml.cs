@@ -1,5 +1,7 @@
 ﻿using System.ComponentModel;
 using System.Windows;
+using System.Windows.Interop;
+using Tapdeck.App.Services;
 using Tapdeck.App.ViewModels;
 
 namespace Tapdeck.App;
@@ -12,6 +14,9 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+
+        // The window handle exists from SourceInitialized on, which is the earliest point the title bar can be styled.
+        SourceInitialized += (_, _) => DarkTitleBar.Apply(new WindowInteropHelper(this).Handle);
     }
 
     /// <summary>

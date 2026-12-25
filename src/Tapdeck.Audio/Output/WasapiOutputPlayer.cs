@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using NAudio.CoreAudioApi;
 using NAudio.CoreAudioApi.Interfaces;
@@ -57,6 +58,11 @@ internal sealed class WasapiOutputPlayer : IOutputPlayer
             player.PlaybackStopped += OnPlaybackStopped;
             player.Init(source.ToWaveProvider());
             player.Play();
+
+            // The latency NAudio reports is the one in use. LowLatencyActive is false when the driver refused low latency.
+            Debug.WriteLine(
+                $"Output {_deviceId}: requested {LatencyMilliseconds} ms, reported {player.LatencyMilliseconds} ms, " +
+                $"low latency active: {player.LowLatencyActive}");
         }
         catch (Exception ex)
         {

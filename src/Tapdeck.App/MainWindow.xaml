@@ -187,7 +187,7 @@
                                Margin="2,0,0,3"
                                FontSize="{StaticResource FontSizeCaption}"
                                Foreground="{StaticResource TextSecondaryBrush}" />
-                    <controls:HotkeyCaptureBox Width="130"
+                    <controls:HotkeyCaptureBox Width="150"
                                                Gesture="{Binding StopAllHotkey, Mode=TwoWay}"
                                                CaptureStartedCommand="{Binding SuspendHotkeysCommand}"
                                                CaptureEndedCommand="{Binding ResumeHotkeysCommand}"

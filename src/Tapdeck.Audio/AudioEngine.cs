@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Tapdeck.Audio.Clips;
 using Tapdeck.Audio.Devices;
 using Tapdeck.Audio.Output;
@@ -381,7 +382,23 @@ public sealed class AudioEngine : IAudioEngine
             removed ? OutputIssue.DeviceRemoved : OutputIssue.PlaybackFailed,
             error?.Message ?? "Playback stopped unexpectedly."));
 
-        _ = Task.Run(output.Dispose);
+        _ = DisposeInBackgroundAsync(output);
+    }
+
+    /// <summary>
+    /// Disposes an output that nothing waits for. Its failure has nowhere useful to go, so it is written to Debug output. It must
+    /// not escape as an exception on a task nobody observes.
+    /// </summary>
+    private static async Task DisposeInBackgroundAsync(AudioOutput output)
+    {
+        try
+        {
+            await Task.Run(output.Dispose).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"Disposing the {output.DeviceName} output failed: {ex}");
+        }
     }
 
     // ---- Helpers -----------------------------------------------------------------------------------------------
