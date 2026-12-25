@@ -6,6 +6,7 @@
     <UseWPF>true</UseWPF>
     <RootNamespace>Tapdeck.App</RootNamespace>
     <Product>Tapdeck</Product>
+    <ApplicationIcon>tapdeck.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>
