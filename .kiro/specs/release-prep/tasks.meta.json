@@ -1,0 +1,59 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1. Commit the current working-tree changes": [
+      {
+        "executionId": "c5c535a5-f0d2-4be4-97a4-0f95ae6b0b0c",
+        "chatSessionId": "sess_c7190c31-c791-4268-81aa-2f6d97ace720",
+        "timestamp": 1798186182016
+      },
+      {
+        "executionId": "c5c535a5-f0d2-4be4-97a4-0f95ae6b0b0c",
+        "chatSessionId": "sess_c7190c31-c791-4268-81aa-2f6d97ace720",
+        "timestamp": 1798186189348
+      }
+    ],
+    "2. Place the icon, README and license files": [
+      {
+        "executionId": "c5c535a5-f0d2-4be4-97a4-0f95ae6b0b0c",
+        "chatSessionId": "sess_c7190c31-c791-4268-81aa-2f6d97ace720",
+        "timestamp": 1798186182062
+      }
+    ],
+    "3. Set ApplicationIcon in Tapdeck.App.csproj": [
+      {
+        "executionId": "c5c535a5-f0d2-4be4-97a4-0f95ae6b0b0c",
+        "chatSessionId": "sess_c7190c31-c791-4268-81aa-2f6d97ace720",
+        "timestamp": 1798186182103
+      }
+    ],
+    "4. Check the README claims against the code": [
+      {
+        "executionId": "c5c535a5-f0d2-4be4-97a4-0f95ae6b0b0c",
+        "chatSessionId": "sess_c7190c31-c791-4268-81aa-2f6d97ace720",
+        "timestamp": 1798186182142
+      }
+    ],
+    "5. Check git history for personal files": [
+      {
+        "executionId": "c5c535a5-f0d2-4be4-97a4-0f95ae6b0b0c",
+        "chatSessionId": "sess_c7190c31-c791-4268-81aa-2f6d97ace720",
+        "timestamp": 1798186182185
+      }
+    ],
+    "6. Build and test once, then commit": [
+      {
+        "executionId": "c5c535a5-f0d2-4be4-97a4-0f95ae6b0b0c",
+        "chatSessionId": "sess_c7190c31-c791-4268-81aa-2f6d97ace720",
+        "timestamp": 1798186182232
+      }
+    ],
+    "7. Publish and zip": [
+      {
+        "executionId": "c5c535a5-f0d2-4be4-97a4-0f95ae6b0b0c",
+        "chatSessionId": "sess_c7190c31-c791-4268-81aa-2f6d97ace720",
+        "timestamp": 1798186182274
+      }
+    ]
+  }
+}
