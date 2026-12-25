@@ -53,7 +53,7 @@ Five tasks remain, run strictly one after another. Each task ends with a manual 
 
 ## Tasks
 
-- [ ] 6. Sound grid, drag and drop, click to play, broken state, Stop All button, compact layout
+- [x] 6. Sound grid, drag and drop, click to play, broken state, Stop All button, compact layout
   - Objective: the first audible slice, in the compact layout described above.
   - Compact pass first: window 760x480 / min 600x400, typography and padding, dropdown size and padding in `Theme/ComboBox.xaml` and the selector template, top bar as a `WrapPanel` (title block, Monitor, Cable, Stop All), warnings strip margins and padding, empty state margins.
   - `Services/SupportedAudioFiles`: `.wav`, `.mp3`, `.flac`, case-insensitive; blank or extensionless paths are not supported.

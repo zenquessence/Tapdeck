@@ -11,6 +11,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="Tapdeck.Audio.Tests" />
+    <InternalsVisibleTo Include="Tapdeck.App.Tests" />
   </ItemGroup>
 
 </Project>

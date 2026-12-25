@@ -1,4 +1,4 @@
-using Tapdeck.Audio;
+﻿using Tapdeck.Audio;
 using Tapdeck.Audio.Clips;
 
 namespace Tapdeck.App.Tests.Fakes;
@@ -8,6 +8,8 @@ internal sealed class FakeAudioEngine : IAudioEngine
 {
     private readonly object _lock = new();
     private readonly List<string> _calls = [];
+    private readonly List<(Guid Id, string? Path)> _loads = [];
+    private readonly List<(Guid Id, float Volume, RetriggerMode Mode)> _plays = [];
 
     public List<AudioDeviceInfo> Devices { get; } = [];
 
@@ -77,8 +79,55 @@ internal sealed class FakeAudioEngine : IAudioEngine
         OutputStatusChanged?.Invoke(this, new OutputStatusChangedEventArgs(status));
     }
 
-    public Task<ClipLoadResult> LoadClipAsync(Guid soundId, string? path, CancellationToken cancellationToken = default) =>
-        throw new NotSupportedException("Not used by these tests.");
+    /// <summary>Decides what <see cref="LoadClipAsync"/> returns. By default every load succeeds.</summary>
+    public Func<Guid, string?, ClipLoadResult>? LoadResult { get; set; }
+
+    /// <summary>When set, every load waits for this task before it returns, so a test can look at tiles that are still Loading.</summary>
+    public Task? LoadGate { get; set; }
+
+    /// <summary>Every load that was asked for, in order.</summary>
+    public IReadOnlyList<(Guid Id, string? Path)> Loads
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _loads.ToList();
+            }
+        }
+    }
+
+    /// <summary>Every play that was asked for, in order.</summary>
+    public IReadOnlyList<(Guid Id, float Volume, RetriggerMode Mode)> Plays
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _plays.ToList();
+            }
+        }
+    }
+
+    /// <summary>How many times <see cref="StopAll"/> was called.</summary>
+    public int StopAllCount { get; private set; }
+
+    public async Task<ClipLoadResult> LoadClipAsync(Guid soundId, string? path, CancellationToken cancellationToken = default)
+    {
+        lock (_lock)
+        {
+            _loads.Add((soundId, path));
+            _calls.Add($"load:{path}");
+        }
+
+        if (LoadGate is not null)
+        {
+            await LoadGate;
+        }
+
+        return LoadResult?.Invoke(soundId, path)
+            ?? ClipLoadResult.Success(new PreloadedClip(soundId, path ?? string.Empty, new float[4]));
+    }
 
     public void RemoveClip(Guid soundId)
     {
@@ -86,11 +135,13 @@ internal sealed class FakeAudioEngine : IAudioEngine
 
     public void Play(Guid soundId, float volume, RetriggerMode mode)
     {
+        lock (_lock)
+        {
+            _plays.Add((soundId, volume, mode));
+        }
     }
 
-    public void StopAll()
-    {
-    }
+    public void StopAll() => StopAllCount++;
 
     public void Dispose()
     {

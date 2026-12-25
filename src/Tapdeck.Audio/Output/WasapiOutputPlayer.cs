@@ -13,16 +13,13 @@ internal sealed class WasapiOutputPlayerFactory : IOutputPlayerFactory
 /// <summary>
 /// An <see cref="IOutputPlayer"/> on NAudio 3's <see cref="WasapiPlayer"/>, in shared mode.
 /// <para>
-/// The options are the ones verified on real devices (see the Task 5 report): event-driven, MMCSS "Pro Audio" thread priority,
-/// and low-latency shared mode when the device and format allow it. Low latency is requested as optional, so the builder falls
-/// back to ordinary shared mode at <see cref="FallbackLatencyMilliseconds"/> by itself when it can't be used, for instance
-/// when the stream's rate differs from the device's mix rate. The engine always runs each mixer at its device's mix rate,
-/// so on the devices tested low latency was active, giving 2 to 10 ms.
+/// Event-driven, MMCSS "Pro Audio" thread priority, plain shared mode at <see cref="LatencyMilliseconds"/>. Low latency
+/// (IAudioClient3) is deliberately not requested: it made the CABLE Input output crackle.
 /// </para>
 /// </summary>
 internal sealed class WasapiOutputPlayer : IOutputPlayer
 {
-    public const int FallbackLatencyMilliseconds = 30;
+    public const int LatencyMilliseconds = 30;
 
     public const string MmcssTaskName = "Pro Audio";
 
@@ -52,8 +49,7 @@ internal sealed class WasapiOutputPlayer : IOutputPlayer
             var player = new WasapiPlayerBuilder()
                 .WithDevice(_device)
                 .WithEventSync()
-                .WithLatency(FallbackLatencyMilliseconds)
-                .WithLowLatency()
+                .WithLatency(LatencyMilliseconds)
                 .WithMmcssThreadPriority(MmcssTaskName)
                 .Build();
 
