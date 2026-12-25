@@ -46,6 +46,7 @@ public sealed class SoundTileViewModel : ObservableObject
     private string _name;
     private float _volume;
     private PlaybackMode _mode;
+    private HotkeyGesture? _hotkey;
     private string _filePath;
     private SoundTileState _state = SoundTileState.Loading;
     private string _statusText = LoadingText;
@@ -68,7 +69,7 @@ public sealed class SoundTileViewModel : ObservableObject
         _name = NameOrFallback(entry.Name);
         _volume = ClampVolume(entry.Volume);
         _mode = entry.Mode;
-        Hotkey = entry.Hotkey;
+        _hotkey = entry.Hotkey;
         _filePath = entry.FilePath;
 
         _engine = engine;
@@ -143,8 +144,27 @@ public sealed class SoundTileViewModel : ObservableObject
 
     public bool IsRestartMode => Mode == PlaybackMode.Restart;
 
-    /// <summary>Kept for the hotkey tasks. Not used by the tile yet.</summary>
-    public HotkeyGesture? Hotkey { get; }
+    /// <summary>
+    /// The sound's global hotkey, or null for none. A gesture that breaks the hotkey rules is kept (so saving never deletes it)
+    /// but is not registered; the main view model warns about it.
+    /// </summary>
+    public HotkeyGesture? Hotkey
+    {
+        get => _hotkey;
+        set
+        {
+            if (SetProperty(ref _hotkey, value))
+            {
+                OnPropertyChanged(nameof(HotkeyText));
+                OnPropertyChanged(nameof(HasHotkey));
+            }
+        }
+    }
+
+    /// <summary>The hotkey as a label such as <c>Ctrl+F1</c>, for the badge on the tile. Empty when there is none.</summary>
+    public string HotkeyText => Hotkey?.ToDisplayString() ?? string.Empty;
+
+    public bool HasHotkey => Hotkey is not null;
 
     public string FilePath
     {

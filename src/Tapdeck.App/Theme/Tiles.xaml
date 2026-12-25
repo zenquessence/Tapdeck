@@ -5,6 +5,7 @@
     <!-- Accent tinted into the surface: the highlight a tile shows for a moment after it is triggered, and while a file is dragged onto it. -->
     <SolidColorBrush x:Key="TileFlashBrush" Color="#2E3A66" />
     <SolidColorBrush x:Key="TileDropBrush" Color="#222B4D" />
+    <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
 
     <!--
         One sound tile: 150 x 82 with a 5 px margin, so tiles sit on a 160 px pitch (4 columns at 760 px, 3 at 600 px).
@@ -108,23 +109,47 @@
                            TextWrapping="Wrap"
                            TextTrimming="CharacterEllipsis" />
 
-                <TextBlock Grid.Row="1"
-                           Text="{Binding StatusText}"
-                           Margin="0,2,0,0"
-                           FontSize="{StaticResource FontSizeCaption}"
-                           TextWrapping="NoWrap">
-                    <TextBlock.Style>
-                        <Style TargetType="TextBlock">
-                            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
-                            <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding IsBroken}" Value="True">
-                                    <Setter Property="Foreground" Value="{StaticResource DangerBrush}" />
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </TextBlock.Style>
-                </TextBlock>
+                <!-- Status line on the left, hotkey badge on the right. The status gives way first when the tile is narrow. -->
+                <Grid Grid.Row="1" Margin="0,2,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <TextBlock Grid.Column="0"
+                               Text="{Binding StatusText}"
+                               VerticalAlignment="Center"
+                               FontSize="{StaticResource FontSizeCaption}"
+                               TextWrapping="NoWrap">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                                <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsBroken}" Value="True">
+                                        <Setter Property="Foreground" Value="{StaticResource DangerBrush}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+
+                    <Border Grid.Column="1"
+                            Margin="6,0,0,0"
+                            Padding="5,1"
+                            MaxWidth="86"
+                            Background="{StaticResource SurfaceBrush}"
+                            BorderBrush="{StaticResource BorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="4"
+                            ToolTip="{Binding HotkeyText}"
+                            Visibility="{Binding HasHotkey, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Text="{Binding HotkeyText}"
+                                   FontSize="{StaticResource FontSizeCaption}"
+                                   Foreground="{StaticResource TextSecondaryBrush}"
+                                   TextWrapping="NoWrap" />
+                    </Border>
+                </Grid>
             </Grid>
         </Button>
     </DataTemplate>

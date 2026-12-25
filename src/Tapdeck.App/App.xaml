@@ -11,6 +11,7 @@
                 <ResourceDictionary Source="Theme/ComboBox.xaml" />
                 <ResourceDictionary Source="Theme/Tiles.xaml" />
                 <ResourceDictionary Source="Theme/EditPanel.xaml" />
+                <ResourceDictionary Source="Theme/HotkeyBox.xaml" />
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>
     </Application.Resources>

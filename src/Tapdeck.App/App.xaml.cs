@@ -13,6 +13,7 @@ namespace Tapdeck.App;
 public partial class App : Application
 {
     private AudioEngine? _engine;
+    private MainViewModel? _viewModel;
 
     protected override async void OnStartup(StartupEventArgs e)
     {
@@ -25,7 +26,13 @@ public partial class App : Application
 
             _engine = new AudioEngine();
             var settings = new SettingsSession(settingsStore, startup.Settings);
-            var viewModel = new MainViewModel(startup, _engine, settings, new WpfUiDispatcher(Dispatcher));
+            _viewModel = new MainViewModel(
+                startup,
+                _engine,
+                settings,
+                new WpfUiDispatcher(Dispatcher),
+                hotkeys: new HotkeyService());
+            var viewModel = _viewModel;
 
             var window = new MainWindow { DataContext = viewModel };
             MainWindow = window;
@@ -49,6 +56,7 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        _viewModel?.Dispose(); // unregisters the global hotkeys
         _engine?.Dispose();
         base.OnExit(e);
     }
