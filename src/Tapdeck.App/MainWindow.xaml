@@ -18,12 +18,13 @@
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
 
-        <!-- One output: a label with its volume slider and percentage above a device dropdown. Used for both the monitor and the cable. -->
+        <!-- One output: a label with its volume slider and percentage above a device dropdown. Used for both the monitor and the cable.
+             The label column is fixed so both sliders start at the same offset; the slider and the dropdown take the rest of the width. -->
         <DataTemplate DataType="{x:Type vm:OutputSelectorViewModel}">
-            <StackPanel Width="190">
-                <Grid Margin="2,0,0,3">
+            <StackPanel>
+                <Grid Height="22" Margin="2,0,0,3">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="54" />
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="34" />
                     </Grid.ColumnDefinitions>
@@ -37,7 +38,7 @@
                             TickFrequency="1"
                             IsSnapToTickEnabled="True"
                             VerticalAlignment="Center"
-                            Margin="8,0,6,0"
+                            Margin="0,0,6,0"
                             Value="{Binding VolumePercent}"
                             ToolTip="{Binding Label, StringFormat='{}{0} volume'}"
                             AutomationProperties.Name="{Binding Label, StringFormat='{}{0} volume'}" />
@@ -45,10 +46,11 @@
                                Text="{Binding VolumePercent, StringFormat='{}{0:0}%'}"
                                VerticalAlignment="Center"
                                TextAlignment="Right"
+                               TextTrimming="None"
                                FontSize="{StaticResource FontSizeCaption}"
                                Foreground="{StaticResource TextPrimaryBrush}" />
                 </Grid>
-                <ComboBox Width="190"
+                <ComboBox Height="30"
                           ItemsSource="{Binding Choices}"
                           SelectedItem="{Binding SelectedChoice, Mode=TwoWay}"
                           IsDropDownOpen="{Binding IsDropDownOpen, Mode=TwoWay}"
@@ -56,9 +58,7 @@
                           ToolTip="{Binding SelectedChoice.Name}"
                           AutomationProperties.Name="{Binding Label}" />
             </StackPanel>
-        </DataTemplate>
-
-        <!-- One warning: a message, an optional action such as Retry, and a close button for one-off notices. -->
+        </DataTemplate>        <!-- One warning: a message, an optional action such as Retry, and a close button for one-off notices. -->
         <DataTemplate DataType="{x:Type vm:WarningItemViewModel}">
             <Border Margin="0,0,0,6"
                     Padding="10,7"
@@ -122,32 +122,70 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <!-- Top bar -->
+        <!-- Top bar: two fixed rows, so nothing wraps. Row 1 has the profile and Stop All, row 2 the outputs and the Stop All key. -->
         <Border Grid.Row="0"
                 Background="{StaticResource SurfaceBrush}"
                 BorderBrush="{StaticResource BorderBrush}"
                 BorderThickness="0,0,0,1"
-                Padding="16,10,16,4">
-            <!-- Wraps instead of clipping: at the minimum width the dropdowns and Stop All drop to a second row. -->
-            <WrapPanel Orientation="Horizontal">
-                <StackPanel Orientation="Horizontal"
-                            Margin="0,0,20,6"
-                            VerticalAlignment="Center">
-                    <StackPanel MaxWidth="190"
-                                VerticalAlignment="Center">
+                Padding="16,10,16,12">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <!-- Row 1: title and sound count, Profile menu, Stop All on the right. -->
+                <Grid Grid.Row="0"
+                      Margin="0,0,0,12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0"
+                                MaxWidth="320"
+                                VerticalAlignment="Center"
+                                ToolTip="{Binding ProfileSummary}">
                         <TextBlock Text="{Binding Title}"
                                    FontSize="{StaticResource FontSizeTitle}"
                                    FontWeight="SemiBold" />
-                        <TextBlock Text="{Binding ProfileSummary}"
-                                   ToolTip="{Binding ProfileSummary}"
-                                   Margin="0,2,0,0"
-                                   FontSize="{StaticResource FontSizeCaption}"
-                                   Foreground="{StaticResource TextSecondaryBrush}" />
+                        <!-- Profile name (shortened with ... when long), * while there are unsaved changes, then the sound count, which always stays whole. -->
+                        <Grid Margin="0,2,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="{Binding ProfileName}"
+                                       MaxWidth="170"
+                                       FontSize="{StaticResource FontSizeCaption}"
+                                       Foreground="{StaticResource TextSecondaryBrush}" />
+                            <TextBlock Grid.Column="1"
+                                       FontSize="{StaticResource FontSizeCaption}"
+                                       Foreground="{StaticResource TextSecondaryBrush}"
+                                       TextTrimming="None">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Text" Value=" &#xB7; " />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsDirty}" Value="True">
+                                                <Setter Property="Text" Value=" * &#xB7; " />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                            <TextBlock Grid.Column="2"
+                                       Text="{Binding SoundCountText}"
+                                       FontSize="{StaticResource FontSizeCaption}"
+                                       Foreground="{StaticResource TextSecondaryBrush}"
+                                       TextTrimming="None" />
+                        </Grid>
                     </StackPanel>
-
-                    <!-- Profile menu: New, Open, Save, Save As. A * after the profile name means unsaved changes. -->
+                    <!-- Profile menu: New, Open, Save, Save As, and the Keep running in tray choice. A * after the profile name means unsaved changes. -->
                     <Button x:Name="ProfileButton"
-                            Margin="10,0,0,0"
+                            Grid.Column="1"
+                            Margin="14,0,0,0"
                             Padding="9,3"
                             VerticalAlignment="Center"
                             Content="Profile &#x25BE;"
@@ -189,50 +227,59 @@
                                 <Button Style="{StaticResource MenuItemButton}"
                                         Content="Save As..."
                                         Command="{Binding SaveProfileAsCommand}" />
+                                <Border Height="1"
+                                        Margin="6,4"
+                                        Background="{StaticResource BorderBrush}" />
+                                <CheckBox Style="{StaticResource MenuCheckItem}"
+                                          Content="Keep running in tray"
+                                          IsChecked="{Binding KeepRunningInTray}"
+                                          ToolTip="Closing or minimizing hides Tapdeck to the tray. Hotkeys and sounds keep working. Exit from the tray icon."
+                                          AutomationProperties.Name="Keep running in tray" />
                             </StackPanel>
                         </Border>
                     </Popup>
-                </StackPanel>
-
-                <ContentControl Content="{Binding Monitor}"
-                                Margin="0,0,12,6"
-                                VerticalAlignment="Bottom"
-                                Focusable="False" />
-                <ContentControl Content="{Binding Cable}"
-                                Margin="0,0,12,6"
-                                VerticalAlignment="Bottom"
-                                Focusable="False" />
-
-                <!-- Global hotkey that fades everything out. Click it and press the combination; Backspace clears, Esc cancels. -->
-                <StackPanel Margin="0,0,12,6"
-                            VerticalAlignment="Bottom">
-                    <TextBlock Text="Stop All key"
-                               Margin="2,0,0,3"
-                               FontSize="{StaticResource FontSizeCaption}"
-                               Foreground="{StaticResource TextSecondaryBrush}" />
-                    <controls:HotkeyCaptureBox Width="150"
-                                               Gesture="{Binding StopAllHotkey, Mode=TwoWay}"
-                                               CaptureStartedCommand="{Binding SuspendHotkeysCommand}"
-                                               CaptureEndedCommand="{Binding ResumeHotkeysCommand}"
-                                               StatusCommand="{Binding HotkeyStatusCommand}"
-                                               ToolTip="Click, then press a combination. Backspace clears, Esc cancels."
-                                               AutomationProperties.Name="Stop All hotkey" />
-                </StackPanel>
-
-                <Button Margin="0,0,0,6"
-                        VerticalAlignment="Bottom"
-                        Content="Stop All"
-                        Command="{Binding StopAllCommand}" />
-                <CheckBox Margin="14,0,0,10"
-                          VerticalAlignment="Bottom"
-                          Content="Keep running in tray"
-                          IsChecked="{Binding KeepRunningInTray}"
-                          ToolTip="Closing or minimizing hides Tapdeck to the tray. Hotkeys and sounds keep working. Exit from the tray icon."
-                          AutomationProperties.Name="Keep running in tray" />
-            </WrapPanel>
-        </Border>
-
-        <!-- Warnings: shown only while there is something to say. Scrolls if several pile up in a short window. -->
+                    <Button Grid.Column="3"
+                            VerticalAlignment="Center"
+                            Content="Stop All"
+                            Command="{Binding StopAllCommand}" />
+                </Grid>
+                <!-- Row 2: Monitor and Cable share the width equally, the Stop All key has a fixed 130 px column. -->
+                <Grid Grid.Row="1">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="14" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="14" />
+                        <ColumnDefinition Width="130" />
+                    </Grid.ColumnDefinitions>
+                    <ContentControl Grid.Column="0"
+                                    Content="{Binding Monitor}"
+                                    HorizontalContentAlignment="Stretch"
+                                    Focusable="False" />
+                    <ContentControl Grid.Column="2"
+                                    Content="{Binding Cable}"
+                                    HorizontalContentAlignment="Stretch"
+                                    Focusable="False" />
+                    <!-- Global hotkey that fades everything out. Click it and press the combination; Backspace clears, Esc cancels. -->
+                    <StackPanel Grid.Column="4">
+                        <TextBlock Height="22"
+                                   Margin="2,0,0,3"
+                                   VerticalAlignment="Top"
+                                   FontSize="{StaticResource FontSizeCaption}"
+                                   Foreground="{StaticResource TextSecondaryBrush}"
+                                   Padding="0,4,0,0"
+                                   Text="Stop All key" />
+                        <controls:HotkeyCaptureBox Height="30"
+                                                   Gesture="{Binding StopAllHotkey, Mode=TwoWay}"
+                                                   CaptureStartedCommand="{Binding SuspendHotkeysCommand}"
+                                                   CaptureEndedCommand="{Binding ResumeHotkeysCommand}"
+                                                   StatusCommand="{Binding HotkeyStatusCommand}"
+                                                   ToolTip="Click, then press a combination. Backspace clears, Esc cancels."
+                                                   AutomationProperties.Name="Stop All hotkey" />
+                    </StackPanel>
+                </Grid>
+            </Grid>
+        </Border>        <!-- Warnings: shown only while there is something to say. Scrolls if several pile up in a short window. -->
         <ScrollViewer Grid.Row="1"
                       Margin="16,10,16,0"
                       MaxHeight="130"
@@ -262,7 +309,7 @@
                               ItemsSource="{Binding Sounds}">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
-                            <WrapPanel Orientation="Horizontal" />
+                            <controls:EvenWrapPanel MinItemWidth="160" />
                         </ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>
                 </ItemsControl>

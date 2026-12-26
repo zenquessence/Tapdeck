@@ -8,11 +8,11 @@
     <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
 
     <!--
-        One sound tile: 150 x 82 with a 5 px margin, so tiles sit on a 160 px pitch (4 columns at 760 px, 3 at 600 px).
+        One sound tile: 82 high with a 5 px margin. Its width is set by the EvenWrapPanel in the main window, which fits as many 160 px
+        columns as it can (4 at 760 px, 3 at 600 px) and stretches the tiles to fill the row.
         The content (name and status line) comes from the DataTemplate below. Triggers later in the list win.
     -->
     <Style x:Key="TileButton" TargetType="Button">
-        <Setter Property="Width" Value="150" />
         <Setter Property="Height" Value="82" />
         <Setter Property="Margin" Value="5" />
         <Setter Property="Padding" Value="10,8" />
