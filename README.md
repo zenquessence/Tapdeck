@@ -27,9 +27,13 @@ Tapdeck does not include a virtual audio cable. To use the cable output, install
 
 ## Requirements
 
-- Windows.
-- A virtual audio cable, such as VB-Cable, if you want to use the cable output. Tapdeck does not include one.
-- To build: the .NET 10 SDK. To build the installer, also [Inno Setup 6](https://jrsoftware.org/isinfo.php).
+- Windows. No .NET installation needed for the Setup or zip downloads.
+- Optional: a virtual audio cable (such as VB-Cable) to send sounds to Discord or games.
+
+## Building from source
+
+- .NET 10 SDK
+- [Inno Setup 6](https://jrsoftware.org/isinfo.php) (only for building the installer)
 
 ## Build and run
 
