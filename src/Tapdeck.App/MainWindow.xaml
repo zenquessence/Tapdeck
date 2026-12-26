@@ -25,14 +25,15 @@
                 <Grid Height="22" Margin="2,0,0,3">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="54" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="34" />
+                        <ColumnDefinition Width="*" MinWidth="0" />
+                        <ColumnDefinition Width="40" />
                     </Grid.ColumnDefinitions>
                     <TextBlock Text="{Binding Label}"
                                VerticalAlignment="Center"
                                FontSize="{StaticResource FontSizeCaption}"
                                Foreground="{StaticResource TextSecondaryBrush}" />
                     <Slider Grid.Column="1"
+                            MinWidth="0"
                             Minimum="0"
                             Maximum="100"
                             TickFrequency="1"
@@ -51,6 +52,7 @@
                                Foreground="{StaticResource TextPrimaryBrush}" />
                 </Grid>
                 <ComboBox Height="30"
+                          MinWidth="0"
                           ItemsSource="{Binding Choices}"
                           SelectedItem="{Binding SelectedChoice, Mode=TwoWay}"
                           IsDropDownOpen="{Binding IsDropDownOpen, Mode=TwoWay}"
@@ -246,17 +248,19 @@
                 <!-- Row 2: Monitor and Cable share the width equally, the Stop All key has a fixed 130 px column. -->
                 <Grid Grid.Row="1">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" MinWidth="0" />
                         <ColumnDefinition Width="14" />
-                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" MinWidth="0" />
                         <ColumnDefinition Width="14" />
                         <ColumnDefinition Width="130" />
                     </Grid.ColumnDefinitions>
                     <ContentControl Grid.Column="0"
+                                    MinWidth="0"
                                     Content="{Binding Monitor}"
                                     HorizontalContentAlignment="Stretch"
                                     Focusable="False" />
                     <ContentControl Grid.Column="2"
+                                    MinWidth="0"
                                     Content="{Binding Cable}"
                                     HorizontalContentAlignment="Stretch"
                                     Focusable="False" />
