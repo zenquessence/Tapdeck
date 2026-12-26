@@ -27,3 +27,6 @@ packages/
 # OS
 Thumbs.db
 .DS_Store
+
+# Kiro workspace files (local only)
+.kiro/
