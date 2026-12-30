@@ -45,12 +45,21 @@ dotnet test --solution Tapdeck.slnx
 
 `global.json` selects the Microsoft.Testing.Platform runner for `dotnet test`, so the solution is passed with `--solution`.
 
+## Release
+
+Push a tag such as `v1.2.0`. GitHub Actions runs the tests, builds the installer and the zip with that version, and puts both on a draft release with the notes for that version from `CHANGELOG.md`. Try the installer, then publish the draft.
+
+```
+git tag v1.2.0
+git push origin v1.2.0
+```
+
 ## Publish and build the installer
 ```
 dotnet publish src/Tapdeck.App -c Release -r win-x64 --self-contained true -o D:\Tapdeck-release
 ISCC installer\Tapdeck.iss
 ```
-The installer script reads the published files from `D:\Tapdeck-release` and writes `D:\Tapdeck-Setup-1.1.0.exe`. Pass `/DSourceDir=...` or `/DOutputDir=...` to ISCC to change either folder.
+The installer script reads the published files from `D:\Tapdeck-release` and writes `D:\Tapdeck-Setup-<version>.exe`, with the version of the published app. Pass `/DSourceDir=...` or `/DOutputDir=...` to ISCC to change either folder.
 
 ## License
 

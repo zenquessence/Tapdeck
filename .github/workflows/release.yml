@@ -1,0 +1,120 @@
+name: Release
+
+# A tag such as v1.2.0 builds the installer and the zip and puts them on a draft release.
+# A pull request that touches the packaging builds them too, but releases nothing.
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - installer/**
+      - src/Tapdeck.App/Tapdeck.App.csproj
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  package:
+    name: Test and package
+    runs-on: windows-latest
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Work out the version
+        id: version
+        run: |
+          if ($env:GITHUB_REF_TYPE -eq 'tag') {
+            $version = $env:GITHUB_REF_NAME -replace '^v', ''
+          } else {
+            $version = "$(dotnet msbuild src/Tapdeck.App/Tapdeck.App.csproj -getProperty:Version)".Trim()
+          }
+          if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "'$version' is not a version such as 1.2.0." }
+          "version=$version" >> $env:GITHUB_OUTPUT
+
+      - name: Test
+        run: dotnet test --solution Tapdeck.slnx --configuration Release
+
+      - name: Publish the app
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: dotnet publish src/Tapdeck.App -c Release -r win-x64 --self-contained true "-p:Version=$env:VERSION" -o publish
+
+      - name: Build the installer and the zip
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup --version 6.7.1 -y --no-progress
+            if ($LASTEXITCODE -ne 0) { throw 'Inno Setup could not be installed.' }
+          }
+          New-Item -ItemType Directory dist | Out-Null
+          & $iscc "/DSourceDir=$PWD\publish" "/DOutputDir=$PWD\dist" installer\Tapdeck.iss
+          if ($LASTEXITCODE -ne 0) { throw 'The installer could not be built.' }
+          Compress-Archive -Path publish\* -DestinationPath "dist\Tapdeck-v$env:VERSION-win-x64.zip"
+
+      - name: Check the packages
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          $setup = "dist\Tapdeck-Setup-$env:VERSION.exe"
+          $target = Join-Path $env:RUNNER_TEMP 'installed'
+          $install = Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=`"$target`"" -Wait -PassThru
+          if ($install.ExitCode -ne 0) { throw "Setup ended with code $($install.ExitCode)." }
+          $unzipped = Join-Path $env:RUNNER_TEMP 'unzipped'
+          Expand-Archive "dist\Tapdeck-v$env:VERSION-win-x64.zip" $unzipped
+          foreach ($folder in $target, $unzipped) {
+            $found = (Get-Item (Join-Path $folder 'Tapdeck.App.exe')).VersionInfo.FileVersion
+            if ($found -ne "$env:VERSION.0") { throw "$folder holds version $found, not $env:VERSION." }
+            "$folder holds version $found"
+          }
+          Get-ChildItem dist | Format-Table Name, Length
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: packages
+          path: dist
+          if-no-files-found: error
+
+  draft:
+    name: Draft release
+    needs: package
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: packages
+          path: dist
+
+      - name: Create the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          # The lines under this version's heading in the changelog, up to the next heading.
+          [ -f CHANGELOG.md ] && awk -v heading="## $version" '$0 == heading {on = 1; next} /^## / {on = 0} on' CHANGELOG.md > notes.md
+          if grep -q '[^[:space:]]' notes.md 2>/dev/null; then
+            notes=(--notes-file notes.md)
+          else
+            notes=(--generate-notes)
+          fi
+          gh release create "$GITHUB_REF_NAME" dist/* --draft --verify-tag --title "Tapdeck $version" "${notes[@]}"
