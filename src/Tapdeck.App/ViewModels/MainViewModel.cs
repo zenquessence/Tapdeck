@@ -34,6 +34,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private HotkeyGesture? _stopAllHotkey;
     private bool _hotkeysStarted;
     private bool _keepRunningInTray;
+    private string _filterText = string.Empty;
 
     /// <param name="profileStore">Reads and writes profile files. Null turns the profile commands off (tests that are not about them).</param>
     /// <param name="dialogs">The file and prompt dialogs for the profile commands. Null turns the profile commands off.</param>
@@ -92,6 +93,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         Sounds.CollectionChanged += (_, _) =>
         {
             OnPropertyChanged(nameof(HasSounds));
+            OnPropertyChanged(nameof(HasNoMatches));
             OnPropertyChanged(nameof(SoundCountText));
             OnPropertyChanged(nameof(ProfileSummary));
             if (!_replacingBoard)
@@ -101,6 +103,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             }
         };
 
+        // A device that stops takes its loops with it.
+        _engine.OutputStatusChanged += OnOutputStatusChanged;
+
         SuspendHotkeysCommand = new RelayCommand(() => _hotkeys?.Suspend());
         ResumeHotkeysCommand = new RelayCommand(() => _hotkeys?.Resume());
         HotkeyStatusCommand = new RelayCommand<string>(ReportHotkeyCapture);
@@ -108,10 +113,17 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         AddFilesCommand = new AsyncRelayCommand<string[]>(
             paths => AddFilesAsync(paths ?? []),
             AsyncRelayCommandOptions.AllowConcurrentExecutions);
-        StopAllCommand = new RelayCommand(_engine.StopAll);
+        StopAllCommand = new RelayCommand(StopAll);
+        ClearFilterCommand = new RelayCommand(() => FilterText = string.Empty);
         SelectSoundCommand = new RelayCommand<SoundTileViewModel>(SelectSound);
         CloseEditCommand = new RelayCommand(() =>
         {
+            if (!IsProfileMenuOpen && Selected is null)
+            {
+                FilterText = string.Empty; // nothing else to close, so Esc ends the search
+                return;
+            }
+
             IsProfileMenuOpen = false;
             Selected = null;
         });
@@ -170,6 +182,39 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     public string ProfileSummary => $"{ProfileName}{(IsDirty ? " *" : string.Empty)} \u00B7 {SoundCountText}";
 
+    /// <summary>
+    /// The search box. Shows only the sounds whose name contains this text, ignoring case and surrounding spaces. Tiles that are
+    /// hidden stay on the board and keep their hotkeys. Renaming a sound does not hide it until the text changes.
+    /// </summary>
+    public string FilterText
+    {
+        get => _filterText;
+        set
+        {
+            if (!SetProperty(ref _filterText, value ?? string.Empty))
+            {
+                return;
+            }
+
+            var text = _filterText.Trim();
+            foreach (var tile in Sounds)
+            {
+                tile.IsFilteredOut = !tile.Name.Contains(text, StringComparison.CurrentCultureIgnoreCase);
+            }
+
+            OnPropertyChanged(nameof(HasFilter));
+            OnPropertyChanged(nameof(HasNoMatches));
+            OnPropertyChanged(nameof(NoMatchesText));
+        }
+    }
+
+    public bool HasFilter => FilterText.Length > 0;
+
+    /// <summary>True when there are sounds but the search hides them all.</summary>
+    public bool HasNoMatches => HasSounds && Sounds.All(tile => tile.IsFilteredOut);
+
+    public string NoMatchesText => $"No sounds match \"{FilterText.Trim()}\"";
+
     public WarningsViewModel Warnings { get; }
 
     public OutputSelectorViewModel Monitor { get; }
@@ -181,6 +226,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     /// <summary>Fades every sound out.</summary>
     public IRelayCommand StopAllCommand { get; }
+
+    /// <summary>Empties the search box.</summary>
+    public IRelayCommand ClearFilterCommand { get; }
 
     /// <summary>
     /// The hotkey that fades every sound out, from any application. Saved in the app settings. A gesture that breaks the hotkey
@@ -277,7 +325,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     /// <summary>Right-clicking a tile calls this. Opens the edit panel on that tile.</summary>
     public IRelayCommand<SoundTileViewModel> SelectSoundCommand { get; }
 
-    /// <summary>Closes the edit panel. Bound to its close button and to Esc.</summary>
+    /// <summary>Closes the edit panel or the profile menu. With neither open, clears the search. Bound to the close button and to Esc.</summary>
     public IRelayCommand CloseEditCommand { get; }
 
     /// <summary>Removes the tile the edit panel is showing.</summary>
@@ -323,6 +371,11 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             }))
             .ToList();
 
+        if (tiles.Count > 0)
+        {
+            FilterText = string.Empty; // so the new tiles are seen
+        }
+
         foreach (var tile in tiles)
         {
             Sounds.Add(tile);
@@ -339,7 +392,28 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>Unregisters every hotkey. Call when the app exits.</summary>
-    public void Dispose() => _hotkeys?.Dispose();
+    public void Dispose()
+    {
+        _engine.OutputStatusChanged -= OnOutputStatusChanged;
+        _hotkeys?.Dispose();
+    }
+
+    private void StopAll()
+    {
+        _engine.StopAll();
+        RefreshLooping();
+    }
+
+    private void RefreshLooping()
+    {
+        foreach (var tile in Sounds)
+        {
+            tile.RefreshLooping();
+        }
+    }
+
+    /// <summary>Runs on whatever thread the engine changed the status on.</summary>
+    private void OnOutputStatusChanged(object? sender, OutputStatusChangedEventArgs e) => _dispatcher.Post(RefreshLooping);
 
     // ---- Profiles ----------------------------------------------------------------------------------------------
 
@@ -483,6 +557,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 FilePath = AbsolutePath(tile.FilePath),
                 Volume = tile.Volume,
                 Mode = tile.Mode,
+                Color = tile.Color,
                 Hotkey = tile.Hotkey,
             })
             .ToList(),
@@ -496,6 +571,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     {
         _engine.StopAll();
         Selected = null;
+        FilterText = string.Empty;
 
         var tiles = profile.Sounds.Select(CreateTile).ToList();
 
@@ -623,6 +699,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             case nameof(SoundTileViewModel.Name):
             case nameof(SoundTileViewModel.Volume):
             case nameof(SoundTileViewModel.Mode):
+            case nameof(SoundTileViewModel.Color):
             case nameof(SoundTileViewModel.FilePath):
                 _session.MarkDirty();
                 break;
@@ -633,7 +710,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     {
         if (key == HotkeyManager.StopAllKey)
         {
-            _engine.StopAll();
+            StopAll();
             return;
         }
 

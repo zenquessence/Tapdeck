@@ -1,11 +1,13 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:controls="clr-namespace:Tapdeck.App.Controls"
                     xmlns:behaviors="clr-namespace:Tapdeck.App.Behaviors"
                     xmlns:vm="clr-namespace:Tapdeck.App.ViewModels">
     <!-- Accent tinted into the surface: the highlight a tile shows for a moment after it is triggered, and while a file is dragged onto it. -->
     <SolidColorBrush x:Key="TileFlashBrush" Color="#2E3A66" />
     <SolidColorBrush x:Key="TileDropBrush" Color="#222B4D" />
     <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+    <controls:TileColorToBrushConverter x:Key="TileColorToBrush" />
 
     <!--
         One sound tile: 82 high with a 5 px margin. Its width is set by the EvenWrapPanel in the main window, which fits as many 160 px
@@ -32,11 +34,16 @@
                                 Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="8"
-                                Padding="{TemplateBinding Padding}">
-                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
-                        </Border>
+                                CornerRadius="8" />
+                        <!-- The sound's colour, see-through so hover, press and flash still show. Inset to leave the border alone. -->
+                        <Border Margin="1"
+                                Background="{Binding Color, Converter={StaticResource TileColorToBrush}}"
+                                CornerRadius="7"
+                                IsHitTestVisible="False"
+                                Opacity="0.28" />
+                        <ContentPresenter Margin="{TemplateBinding Padding}"
+                                          HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
                         <!-- Keyboard focus ring, drawn inside the tile so the scroll viewer never clips it. -->
                         <Border x:Name="FocusRing"
                                 BorderBrush="{StaticResource AccentBrush}"
@@ -58,6 +65,10 @@
                         </DataTrigger>
                         <DataTrigger Binding="{Binding IsBroken}" Value="True">
                             <Setter TargetName="Root" Property="BorderBrush" Value="{StaticResource DangerBrush}" />
+                        </DataTrigger>
+                        <!-- Outlined for as long as it loops. Another click stops it. -->
+                        <DataTrigger Binding="{Binding IsLooping}" Value="True">
+                            <Setter TargetName="Root" Property="BorderBrush" Value="{StaticResource AccentHoverBrush}" />
                         </DataTrigger>
                         <DataTrigger Binding="{Binding IsFlashing}" Value="True">
                             <Setter TargetName="Root" Property="Background" Value="{StaticResource TileFlashBrush}" />
@@ -126,6 +137,9 @@
                                 <Setter Property="TextTrimming" Value="CharacterEllipsis" />
                                 <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
                                 <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsLooping}" Value="True">
+                                        <Setter Property="Foreground" Value="{StaticResource AccentHoverBrush}" />
+                                    </DataTrigger>
                                     <DataTrigger Binding="{Binding IsBroken}" Value="True">
                                         <Setter Property="Foreground" Value="{StaticResource DangerBrush}" />
                                     </DataTrigger>

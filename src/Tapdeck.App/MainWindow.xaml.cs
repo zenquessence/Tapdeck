@@ -1,5 +1,6 @@
 ﻿using System.ComponentModel;
 using System.Windows;
+using System.Windows.Input;
 using System.Windows.Interop;
 using Tapdeck.App.Services;
 using Tapdeck.App.ViewModels;
@@ -39,6 +40,18 @@ public partial class MainWindow : Window, IShellWindow
     }
 
     public void AllowClose() => _closeConfirmed = true;
+
+    /// <summary>Ctrl+F goes to the search box. A hotkey box that is recording handles the key first, so it can still record Ctrl+F.</summary>
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (!e.Handled && e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control && SearchBox.IsVisible)
+        {
+            SearchBox.Focus();
+            SearchBox.SelectAll();
+            e.Handled = true;
+        }
+    }
 
     protected override void OnStateChanged(EventArgs e)
     {

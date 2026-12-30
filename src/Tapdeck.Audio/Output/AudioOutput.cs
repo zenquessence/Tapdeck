@@ -74,6 +74,10 @@ internal sealed class AudioOutput : IDisposable
     public void Play(PreloadedClip clip, float gain, RetriggerMode mode) =>
         Mixer.Play(clip.Id, clip.GetBuffer(SampleRate), gain, mode);
 
+    public bool IsLooping(Guid soundId) => Mixer.IsLooping(soundId);
+
+    public void StopLoop(Guid soundId) => Mixer.StopLoop(soundId);
+
     public void StopAll() => Mixer.StopAll();
 
     /// <summary>Sets the level of this whole output, 0 to 1.</summary>

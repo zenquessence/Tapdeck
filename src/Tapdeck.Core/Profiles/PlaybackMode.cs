@@ -8,4 +8,7 @@ public enum PlaybackMode
 
     /// <summary>The earlier play fades out and the new one starts from the beginning.</summary>
     Restart = 1,
+
+    /// <summary>The sound repeats until it is triggered again or everything is stopped.</summary>
+    Loop = 2,
 }

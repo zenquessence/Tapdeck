@@ -6,7 +6,7 @@ namespace Tapdeck.Audio.Mixing;
 /// <summary>
 /// Mixes the sounds that are playing on one output device into a single stereo float stream.
 /// <para>
-/// <b>Threads.</b> <see cref="Play"/> and <see cref="StopAll"/> may be called from any thread. They only put a command in a
+/// <b>Threads.</b> <see cref="Play"/>, <see cref="StopLoop"/> and <see cref="StopAll"/> may be called from any thread. They only put a command in a
 /// queue. <see cref="Read"/> is called by the one audio thread, which takes the commands at the start of each read, so a
 /// command takes effect on the next buffer (a few milliseconds), and commands apply in the order they were queued.
 /// </para>
@@ -25,6 +25,9 @@ internal sealed class OutputMixer : ISampleProvider
 
     private readonly ConcurrentQueue<Command> _commands = new();
     private readonly int _fadeFrames;
+
+    // The sounds asked to loop and not asked to stop since. Kept by the callers, never touched by the audio thread.
+    private readonly ConcurrentDictionary<Guid, byte> _loops = new();
 
     // Touched only by the audio thread.
     private Voice[] _voices = new Voice[InitialVoiceCapacity];
@@ -68,6 +71,8 @@ internal sealed class OutputMixer : ISampleProvider
     /// <summary>
     /// Starts a sound. With <see cref="RetriggerMode.Restart"/>, plays of the same sound that are already sounding fade out
     /// over <see cref="FadeFrames"/> frames as this one starts. With <see cref="RetriggerMode.Overlap"/> they are left alone.
+    /// With <see cref="RetriggerMode.Loop"/> the sound repeats until <see cref="StopLoop"/> or <see cref="StopAll"/>. The caller
+    /// checks <see cref="IsLooping"/> first: a second loop of the same sound would play on top of the first.
     /// </summary>
     /// <param name="soundId">Identifies the sound, so a restart knows which voices to fade.</param>
     /// <param name="samples">Interleaved stereo float at this mixer's sample rate. Never modified, and kept until the voice ends.</param>
@@ -84,7 +89,23 @@ internal sealed class OutputMixer : ISampleProvider
             throw new ArgumentOutOfRangeException(nameof(gain), gain, "Gain must be a finite number, 0 or more.");
         }
 
-        _commands.Enqueue(new Command(CommandKind.Play, new Voice(soundId, samples, gain), mode));
+        if (mode == RetriggerMode.Loop && samples.Length > 0)
+        {
+            _loops[soundId] = 0;
+        }
+
+        var voice = new Voice(soundId, samples, gain, isLooping: mode == RetriggerMode.Loop);
+        _commands.Enqueue(new Command(CommandKind.Play, soundId, voice, mode));
+    }
+
+    /// <summary>Whether the sound was started as a loop and has not been stopped since. Safe to call from any thread.</summary>
+    public bool IsLooping(Guid soundId) => _loops.ContainsKey(soundId);
+
+    /// <summary>Fades the sound's loop to silence over <see cref="FadeFrames"/> frames. Other plays of the sound are left alone.</summary>
+    public void StopLoop(Guid soundId)
+    {
+        _loops.TryRemove(soundId, out _);
+        _commands.Enqueue(new Command(CommandKind.StopLoop, soundId, null, RetriggerMode.Overlap));
     }
 
     /// <summary>
@@ -96,7 +117,11 @@ internal sealed class OutputMixer : ISampleProvider
     private static float ClampVolume(float volume) => float.IsNaN(volume) ? 0f : Math.Clamp(volume, 0f, 1f);
 
     /// <summary>Fades every sound that is playing to silence over <see cref="FadeFrames"/> frames. Sounds started afterwards play normally.</summary>
-    public void StopAll() => _commands.Enqueue(new Command(CommandKind.StopAll, null, RetriggerMode.Overlap));
+    public void StopAll()
+    {
+        _loops.Clear();
+        _commands.Enqueue(new Command(CommandKind.StopAll, Guid.Empty, null, RetriggerMode.Overlap));
+    }
 
     /// <summary>Fills <paramref name="buffer"/> completely and returns its length. A trailing odd sample, if any, is set to 0.</summary>
     public int Read(Span<float> buffer)
@@ -157,6 +182,17 @@ internal sealed class OutputMixer : ISampleProvider
 
                 break;
 
+            case CommandKind.StopLoop:
+                for (var i = 0; i < _voiceCount; i++)
+                {
+                    if (_voices[i].IsLooping && _voices[i].SoundId == command.SoundId)
+                    {
+                        BeginFadeOut(_voices[i]);
+                    }
+                }
+
+                break;
+
             case CommandKind.StopAll:
                 for (var i = 0; i < _voiceCount; i++)
                 {
@@ -174,7 +210,7 @@ internal sealed class OutputMixer : ISampleProvider
             return; // already on its way out; a second request must not restart the fade
         }
 
-        if (voice.Position == 0)
+        if (!voice.HasStarted)
         {
             // It has not made a sound yet (it was started in this same batch of commands), so there is nothing to
             // fade. Dropping it avoids a doubled attack when a button is hit twice within one buffer.
@@ -201,6 +237,22 @@ internal sealed class OutputMixer : ISampleProvider
 
     private static void MixInto(Voice voice, Span<float> output, int frames)
     {
+        // Once for a normal play. A loop goes round as often as the buffer needs, joining the end to the start with no gap.
+        for (var done = 0; done < frames && !voice.IsFinished;)
+        {
+            done += MixSegment(voice, output[(done * 2)..], frames - done);
+            if (voice.IsLooping && voice.Position == voice.FrameCount)
+            {
+                voice.Position = 0;
+            }
+        }
+    }
+
+    /// <summary>Mixes up to the end of the clip, the fade or the buffer, whichever comes first. Returns the frames mixed.</summary>
+    private static int MixSegment(Voice voice, Span<float> output, int frames)
+    {
+        voice.HasStarted = true;
+
         var source = voice.Samples.Span;
         var count = Math.Min(frames, voice.FrameCount - voice.Position);
         var gain = voice.Gain;
@@ -233,6 +285,7 @@ internal sealed class OutputMixer : ISampleProvider
         }
 
         voice.Position += count;
+        return count;
     }
 
     /// <summary>Scales the mix by the output level, moving from the previous level to the current one across the buffer.</summary>
@@ -297,16 +350,18 @@ internal sealed class OutputMixer : ISampleProvider
     private enum CommandKind
     {
         Play,
+        StopLoop,
         StopAll,
     }
 
-    private readonly record struct Command(CommandKind Kind, Voice? Voice, RetriggerMode Mode);
+    private readonly record struct Command(CommandKind Kind, Guid SoundId, Voice? Voice, RetriggerMode Mode);
 
     /// <summary>One play of one sound. Owned by the audio thread once it has been dequeued.</summary>
     private sealed class Voice
     {
-        public Voice(Guid soundId, ReadOnlyMemory<float> samples, float gain)
+        public Voice(Guid soundId, ReadOnlyMemory<float> samples, float gain, bool isLooping)
         {
+            IsLooping = isLooping;
             SoundId = soundId;
             Samples = samples;
             Gain = gain;
@@ -320,6 +375,12 @@ internal sealed class OutputMixer : ISampleProvider
         public float Gain { get; }
 
         public int FrameCount { get; }
+
+        /// <summary>Goes back to the start of the clip at the end, until it is faded out.</summary>
+        public bool IsLooping { get; }
+
+        /// <summary>Whether any of it has been mixed yet. <see cref="Position"/> cannot tell, because a loop returns to 0.</summary>
+        public bool HasStarted;
 
         /// <summary>The next frame to play.</summary>
         public int Position;

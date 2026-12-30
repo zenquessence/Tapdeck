@@ -1,5 +1,9 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:controls="clr-namespace:Tapdeck.App.Controls"
+                    xmlns:core="clr-namespace:Tapdeck.Core.Profiles;assembly=Tapdeck.Core">
+
+    <controls:TileColorToBrushConverter x:Key="TileColorToBrush" />
 
     <!-- Small grey caption above a field, such as "Volume". -->
     <Style x:Key="FieldLabel" TargetType="TextBlock">
@@ -126,7 +130,7 @@
         </Setter>
     </Style>
 
-    <!-- One half of the Overlap | Restart segmented toggle. The checked half is raised and outlined in the accent. -->
+    <!-- One part of the Overlap | Restart | Loop segmented toggle. The checked part is raised and outlined in the accent. -->
     <Style x:Key="SegmentButton" TargetType="RadioButton">
         <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
         <Setter Property="Padding" Value="6,4" />
@@ -160,6 +164,69 @@
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- The colour row: one dot per colour, a hollow one for no colour, and a ring round the current choice. Arrow keys move it. -->
+    <Style x:Key="ColorRow" TargetType="ListBox">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+        <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Disabled" />
+        <Setter Property="Validation.ErrorTemplate" Value="{x:Null}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ListBox">
+                    <ItemsPresenter />
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Setter Property="ItemsPanel">
+            <Setter.Value>
+                <ItemsPanelTemplate>
+                    <UniformGrid Rows="1" KeyboardNavigation.DirectionalNavigation="Contained" />
+                </ItemsPanelTemplate>
+            </Setter.Value>
+        </Setter>
+        <Setter Property="ItemContainerStyle">
+            <Setter.Value>
+                <Style TargetType="ListBoxItem">
+                    <Setter Property="Cursor" Value="Hand" />
+                    <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+                    <Setter Property="ToolTip" Value="{Binding}" />
+                    <Setter Property="AutomationProperties.Name" Value="{Binding StringFormat='{}{0}'}" />
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate TargetType="ListBoxItem">
+                                <Grid Width="22" Height="22" Background="Transparent">
+                                    <Ellipse x:Name="Ring" Stroke="Transparent" StrokeThickness="2" />
+                                    <Ellipse x:Name="Dot"
+                                             Width="14"
+                                             Height="14"
+                                             Fill="{Binding Converter={StaticResource TileColorToBrush}}" />
+                                </Grid>
+                                <ControlTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding}" Value="{x:Static core:TileColor.None}">
+                                        <Setter TargetName="Dot" Property="Stroke" Value="{StaticResource TextSecondaryBrush}" />
+                                        <Setter TargetName="Dot" Property="StrokeThickness" Value="1.5" />
+                                    </DataTrigger>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="Ring" Property="Stroke" Value="{StaticResource TextDisabledBrush}" />
+                                    </Trigger>
+                                    <Trigger Property="IsSelected" Value="True">
+                                        <Setter TargetName="Ring" Property="Stroke" Value="{StaticResource TextPrimaryBrush}" />
+                                    </Trigger>
+                                    <Trigger Property="IsKeyboardFocused" Value="True">
+                                        <Setter TargetName="Ring" Property="Stroke" Value="{StaticResource AccentBrush}" />
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
+                </Style>
             </Setter.Value>
         </Setter>
     </Style>

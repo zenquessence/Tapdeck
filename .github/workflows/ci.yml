@@ -40,3 +40,13 @@ jobs:
 
       - name: Test
         run: dotnet test --solution Tapdeck.slnx --configuration Release --no-build
+        env:
+          TAPDECK_SNAPSHOT_DIR: ${{ github.workspace }}\snapshots
+
+      # Pictures of the window drawn by the tests, to look at when reviewing.
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: window-snapshots
+          path: snapshots
+          if-no-files-found: ignore
