@@ -6,10 +6,12 @@ Tapdeck is a Windows soundboard (WPF, .NET 10). Sounds are tiles on a board, and
 
 - Drag and drop WAV, MP3 or FLAC files onto the window to add sounds.
 - Two outputs, a monitor and a cable. Every sound plays to both. If the cable is set to the same device as the monitor, the cable stays silent.
-- A volume slider (0 to 100%) for each output, next to its device dropdown, that applies while you drag it. Per-sound volume and a play mode: Overlap (plays can stack) or Restart (the earlier play fades out as the new one starts).
-- Restart and Stop All fade the sound out over 5 ms.
+- A volume slider (0 to 100%) for each output, next to its device dropdown, that applies while you drag it. Per-sound volume and a play mode: Overlap (plays can stack), Restart (the earlier play fades out as the new one starts) or Loop (repeats until you trigger it again).
+- Restart, Stop All and stopping a loop fade the sound out over 5 ms.
+- Search by name in the top bar. Ctrl+F goes to it, Esc clears it. Sounds hidden by a search keep their hotkeys.
+- Eight tile colors to tell sounds apart. Right-click a tile to pick one.
 - Global hotkeys per sound, plus one for Stop All. With no modifier (Ctrl, Alt, Shift, Win) only F1 to F24 and the numpad keys are accepted.
-- Profiles are JSON files. Use New, Open, Save and Save As from the profile menu.
+- Profiles are JSON files. Use New, Open, Save and Save As from the profile menu. A profile with a looping sound needs Tapdeck 1.2.0 or later. Others also open in older versions, without the colors.
 - Closing or minimizing the window hides Tapdeck to the system tray, so hotkeys and sounds keep working. Double-click the tray icon to open it. Its menu has Open, Stop All and Exit. Exit asks about unsaved changes first. Untick **Keep running in tray** in the top bar to make close exit and minimize use the taskbar instead. The tray icon stays either way.
 - Only one copy runs at a time. Starting Tapdeck again shows the window of the running copy.
 - App settings (devices, output volumes, Stop All hotkey, last profile, Keep running in tray) are stored in `%APPDATA%\Tapdeck\settings.json`.
@@ -51,6 +53,8 @@ dotnet publish src/Tapdeck.App -c Release -r win-x64 --self-contained true -o D:
 ISCC installer\Tapdeck.iss
 ```
 The installer script reads the published files from `D:\Tapdeck-release` and writes `D:\Tapdeck-Setup-1.1.0.exe`. Pass `/DSourceDir=...` or `/DOutputDir=...` to ISCC to change either folder.
+
+See [CHANGELOG.md](CHANGELOG.md) for what changed in each version.
 
 ## License
 
