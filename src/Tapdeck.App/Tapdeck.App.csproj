@@ -6,8 +6,8 @@
     <UseWPF>true</UseWPF>
     <RootNamespace>Tapdeck.App</RootNamespace>
     <Product>Tapdeck</Product>
-    <!-- Sets the assembly, file and product version. Keep in step with AppVersion in installer\Tapdeck.iss. -->
-    <Version>1.1.0</Version>
+    <!-- The version for local builds. The installer reads it from the built app. A release build takes the version from its tag. -->
+    <Version>1.2.0</Version>
     <ApplicationIcon>tapdeck.ico</ApplicationIcon>
     <!-- Tapdeck's UI is English only, so skip the 13 framework satellite resource folders on publish. -->
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>

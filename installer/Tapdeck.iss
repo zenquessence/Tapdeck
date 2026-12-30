@@ -10,7 +10,6 @@
 ;   (%APPDATA%\Tapdeck\settings.json) and profile files are never touched.
 
 #define AppName "Tapdeck"
-#define AppVersion "1.1.0"
 #define AppExe "Tapdeck.App.exe"
 ; The mutex the running app holds. Keep in step with SingleInstance.DefaultName in the app.
 #define AppMutex "Tapdeck.SingleInstance.6F0B7B7E-3C1D-4D5A-9B47-2E8A1C5D9F10"
@@ -21,6 +20,13 @@
 #ifndef OutputDir
   #define OutputDir "D:\"
 #endif
+
+; The version comes from the published app (1.2.0.0, without the last part), so it is never typed here.
+#define FileVersion GetVersionNumbersString(AddBackslash(SourceDir) + AppExe)
+#if FileVersion == ""
+  #error Tapdeck.App.exe was not found in SourceDir. Publish the app first.
+#endif
+#define AppVersion Copy(FileVersion, 1, RPos(".", FileVersion) - 1)
 
 [Setup]
 ; Never change this GUID: it is how Windows tells that a newer installer is an upgrade of this one.
