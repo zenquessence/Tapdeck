@@ -11,4 +11,10 @@ public enum RetriggerMode
     /// starts from the beginning at full level.
     /// </summary>
     Restart,
+
+    /// <summary>
+    /// The sound repeats without a gap until it is triggered again, in any mode, or everything is stopped. A trigger in this
+    /// mode while the sound is looping only stops it.
+    /// </summary>
+    Loop,
 }

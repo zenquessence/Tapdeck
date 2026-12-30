@@ -110,16 +110,44 @@ public class ProfileStoreTests
         Assert.Equal("alt, ctrl", hotkey.GetProperty("modifiers").GetString());
     }
 
-    [Fact]
-    public async Task Save_always_writes_the_current_version()
+    [Theory]
+    [InlineData(PlaybackMode.Overlap, 1)]
+    [InlineData(PlaybackMode.Restart, 1)]
+    [InlineData(PlaybackMode.Loop, 2)] // Tapdeck 1.1.0 cannot read "loop", so it must see a newer version instead of a damaged file
+    public async Task Save_writes_the_oldest_version_that_can_hold_the_profile(PlaybackMode mode, int expected)
     {
         using var dir = new TempDirectory();
         var path = dir.FilePath("version.json");
+        var sounds = new[] { new SoundEntry { Id = Guid.NewGuid(), Name = "a" }, new SoundEntry { Id = Guid.NewGuid(), Name = "b", Mode = mode } };
 
-        await _store.SaveAsync(path, new Profile { Version = 99 }, Ct);
+        await _store.SaveAsync(path, new Profile { Version = 99, Sounds = sounds }, Ct);
 
         using var doc = JsonDocument.Parse(await File.ReadAllTextAsync(path, Ct));
-        Assert.Equal(Profile.CurrentVersion, doc.RootElement.GetProperty("version").GetInt32());
+        Assert.Equal(expected, doc.RootElement.GetProperty("version").GetInt32());
+    }
+
+    [Fact]
+    public async Task Loop_mode_and_color_survive_a_round_trip()
+    {
+        using var dir = new TempDirectory();
+        var path = dir.FilePath("loop.json");
+        var entry = new SoundEntry { Id = Guid.NewGuid(), Name = "Rain", FilePath = @"C:\s\rain.wav", Mode = PlaybackMode.Loop, Color = TileColor.Teal };
+
+        await _store.SaveAsync(path, new Profile { Sounds = [entry] }, Ct);
+
+        Assert.Equal(entry, Assert.Single((await _store.LoadAsync(path, Ct)).Sounds));
+        using var doc = JsonDocument.Parse(await File.ReadAllTextAsync(path, Ct));
+        Assert.Equal("teal", doc.RootElement.GetProperty("sounds")[0].GetProperty("color").GetString());
+    }
+
+    [Fact]
+    public async Task A_sound_saved_before_colors_existed_has_none()
+    {
+        using var dir = new TempDirectory();
+        var path = dir.FilePath("old.json");
+        await File.WriteAllTextAsync(path, """{ "version": 1, "sounds": [ { "name": "A", "mode": "restart" } ] }""", Ct);
+
+        Assert.Equal(TileColor.None, Assert.Single((await _store.LoadAsync(path, Ct)).Sounds).Color);
     }
 
     [Fact]
@@ -364,7 +392,7 @@ public class ProfileStoreTests
     // ---- Version -----------------------------------------------------------------------------------------------
 
     [Theory]
-    [InlineData(2)]
+    [InlineData(3)]
     [InlineData(99)]
     public async Task A_newer_version_is_rejected_with_a_clear_message(int version)
     {
@@ -409,7 +437,8 @@ public class ProfileStoreTests
     [InlineData("""{ "sounds": "oops" }""")]
     [InlineData("""{ "sounds": { "a": 1 } }""")]
     [InlineData("""{ "version": "one", "sounds": [] }""")]
-    [InlineData("""{ "sounds": [ { "mode": "loop" } ] }""")]
+    [InlineData("""{ "sounds": [ { "mode": "shuffle" } ] }""")]
+    [InlineData("""{ "sounds": [ { "color": "beige" } ] }""")]
     [InlineData("""{ "sounds": [ { "mode": 1 } ] }""")]
     [InlineData("""{ "sounds": [ { "volume": "loud" } ] }""")]
     [InlineData("""{ "sounds": [ { "id": "not-a-guid" } ] }""")]
@@ -456,7 +485,7 @@ public class ProfileStoreTests
             {
               "sounds": [
                 { "name": "ok" },
-                { "mode": "loop" }
+                { "mode": "shuffle" }
               ]
             }
             """, Ct);

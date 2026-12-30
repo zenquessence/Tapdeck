@@ -46,6 +46,9 @@ public sealed class AudioEngine : IAudioEngine
     private float _monitorVolume = 1f;
     private float _cableVolume = 1f;
 
+    // Makes "is it looping, then stop it, otherwise start it" one step, so two triggers at once cannot start two loops.
+    private readonly object _playLock = new();
+
     private int _disposed;
 
     /// <summary>Creates the engine on the real Windows audio devices.</summary>
@@ -84,9 +87,47 @@ public sealed class AudioEngine : IAudioEngine
     public Task<ClipLoadResult> LoadClipAsync(Guid soundId, string? path, CancellationToken cancellationToken = default) =>
         _library.LoadAsync(soundId, path, cancellationToken);
 
-    public void RemoveClip(Guid soundId) => _library.Remove(soundId);
+    public void RemoveClip(Guid soundId)
+    {
+        _library.Remove(soundId);
+        lock (_playLock)
+        {
+            StopLoop(soundId);
+        }
+    }
+
+    public bool IsLooping(Guid soundId) =>
+        Volatile.Read(ref _monitor)?.IsLooping(soundId) == true || Volatile.Read(ref _cable)?.IsLooping(soundId) == true;
 
     public void Play(Guid soundId, float volume, RetriggerMode mode)
+    {
+        lock (_playLock)
+        {
+            // Decided here for both outputs together. If each output decided for itself, one that was connected in the middle
+            // of a loop would start looping on the trigger that stops the other.
+            if (StopLoop(soundId) && mode == RetriggerMode.Loop)
+            {
+                return;
+            }
+
+            StartPlay(soundId, volume, mode);
+        }
+    }
+
+    /// <summary>Fades the sound's loop out on every output. Returns whether it was looping on any of them.</summary>
+    private bool StopLoop(Guid soundId)
+    {
+        if (!IsLooping(soundId))
+        {
+            return false;
+        }
+
+        Volatile.Read(ref _monitor)?.StopLoop(soundId);
+        Volatile.Read(ref _cable)?.StopLoop(soundId);
+        return true;
+    }
+
+    private void StartPlay(Guid soundId, float volume, RetriggerMode mode)
     {
         if (!_library.TryGet(soundId, out var clip))
         {

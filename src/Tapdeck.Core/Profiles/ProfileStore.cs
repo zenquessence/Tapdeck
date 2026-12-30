@@ -18,13 +18,21 @@ public sealed class ProfileStore : IProfileStore
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         ArgumentNullException.ThrowIfNull(profile);
 
-        // Serialize first: if this throws, no file has been touched. Always write the version this build understands.
+        // Serialize first: if this throws, no file has been touched.
         var bytes = JsonSerializer.SerializeToUtf8Bytes(
-            profile with { Version = Profile.CurrentVersion },
+            profile with { Version = VersionNeededBy(profile) },
             TapdeckJson.Options);
 
         await AtomicFile.WriteAllBytesAsync(path, bytes, cancellationToken).ConfigureAwait(false);
     }
+
+    /// <summary>
+    /// The oldest format that can hold the profile. Tapdeck 1.1.0 and earlier reject the word "loop" as a damaged file, so only
+    /// a profile that uses it is marked version 2, which they report as saved by a newer version. Every other profile stays
+    /// readable by them.
+    /// </summary>
+    private static int VersionNeededBy(Profile profile) =>
+        profile.Sounds.Any(sound => sound.Mode == PlaybackMode.Loop) ? 2 : 1;
 
     /// <summary>
     /// Says where in the file the problem is, in terms a user can find ("sounds[1].mode", "line 4"), without the

@@ -6,7 +6,7 @@ namespace Tapdeck.App.Controls;
 /// <summary>
 /// Lays children out left to right in rows like a <see cref="WrapPanel"/>, but stretches every child to the same width so each
 /// row fills the panel. The number of columns is as many as fit at <see cref="MinItemWidth"/>, so there is never a wide empty gap
-/// on the right. A child keeps its own height. The panel needs a finite width (inside a scroll viewer that only scrolls vertically).
+/// on the right. A child keeps its own height, and a collapsed child takes no space. The panel needs a finite width (inside a scroll viewer that only scrolls vertically).
 /// </summary>
 public sealed class EvenWrapPanel : Panel
 {
@@ -46,6 +46,11 @@ public sealed class EvenWrapPanel : Panel
         foreach (UIElement child in InternalChildren)
         {
             child.Measure(new Size(itemWidth, double.PositiveInfinity));
+            if (child.Visibility == Visibility.Collapsed)
+            {
+                continue;
+            }
+
             rowHeight = Math.Max(rowHeight, child.DesiredSize.Height);
             if (++column == columns)
             {
@@ -69,6 +74,11 @@ public sealed class EvenWrapPanel : Panel
 
         foreach (UIElement child in InternalChildren)
         {
+            if (child.Visibility == Visibility.Collapsed)
+            {
+                continue;
+            }
+
             child.Arrange(new Rect(column * itemWidth, y, itemWidth, child.DesiredSize.Height));
             rowHeight = Math.Max(rowHeight, child.DesiredSize.Height);
             if (++column == columns)

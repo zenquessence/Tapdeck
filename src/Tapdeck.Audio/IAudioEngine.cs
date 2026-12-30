@@ -37,14 +37,19 @@ public interface IAudioEngine : IDisposable
     /// <summary>Decodes a file and keeps it ready to play under <paramref name="soundId"/>. A failure is returned, not thrown.</summary>
     Task<ClipLoadResult> LoadClipAsync(Guid soundId, string? path, CancellationToken cancellationToken = default);
 
-    /// <summary>Forgets a clip. Plays already sounding finish normally.</summary>
+    /// <summary>Forgets a clip. Plays already sounding finish normally, except a loop, which fades out because it has no end.</summary>
     void RemoveClip(Guid soundId);
 
     /// <summary>
     /// Plays a loaded sound on every output that is running. Returns immediately. Does nothing if the sound is not loaded.
+    /// If the sound is looping, the loop fades out on every output first, and with <see cref="RetriggerMode.Loop"/> that is all
+    /// that happens, so the same trigger starts and stops a loop.
     /// </summary>
     /// <param name="volume">Linear level, clamped to 0 to 1.</param>
     void Play(Guid soundId, float volume, RetriggerMode mode);
+
+    /// <summary>True while the sound is looping on at least one output. Safe to call from any thread.</summary>
+    bool IsLooping(Guid soundId);
 
     /// <summary>
     /// Sets the level of one output, which scales everything that output plays and nothing the other output plays. It applies

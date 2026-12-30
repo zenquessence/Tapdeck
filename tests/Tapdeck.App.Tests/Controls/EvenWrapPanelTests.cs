@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using Tapdeck.App.Controls;
+using Tapdeck.App.Tests.Fakes;
 
 namespace Tapdeck.App.Tests.Controls;
 
@@ -88,5 +89,22 @@ public class EvenWrapPanelTests
         var (_, desired) = Layout(width: 728, count: 0);
 
         Assert.Equal(0, desired.Height);
+    }
+
+    [Fact]
+    public void A_collapsed_tile_leaves_no_hole()
+    {
+        var second = UiThread.Run(() =>
+        {
+            var panel = new EvenWrapPanel { MinItemWidth = 160 };
+            panel.Children.Add(new Border { Height = 82, Visibility = Visibility.Collapsed });
+            panel.Children.Add(new Border { Height = 82 });
+            panel.Measure(new Size(480, double.PositiveInfinity));
+            panel.Arrange(new Rect(0, 0, 480, panel.DesiredSize.Height));
+            return (Offset: System.Windows.Media.VisualTreeHelper.GetOffset(panel.Children[1]), panel.DesiredSize.Height);
+        });
+
+        Assert.Equal(0, second.Offset.X);
+        Assert.Equal(82, second.Height);
     }
 }

@@ -135,7 +135,7 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
-                <!-- Row 1: title and sound count, Profile menu, Stop All on the right. -->
+                <!-- Row 1: title and sound count, Profile menu, search, Stop All on the right. -->
                 <Grid Grid.Row="0"
                       Margin="0,0,0,12">
                     <Grid.ColumnDefinitions>
@@ -240,6 +240,44 @@
                             </StackPanel>
                         </Border>
                     </Popup>
+                    <!-- Search: hides the tiles whose name does not contain the text. Ctrl+F goes here, Esc clears it. -->
+                    <Grid Grid.Column="2"
+                          Margin="14,0"
+                          MaxWidth="240"
+                          VerticalAlignment="Center"
+                          Visibility="{Binding HasSounds, Converter={StaticResource BoolToVisibility}}">
+                        <TextBox x:Name="SearchBox"
+                                 Padding="7,4,24,4"
+                                 Text="{Binding FilterText, UpdateSourceTrigger=PropertyChanged}"
+                                 ToolTip="Search sounds by name (Ctrl+F)"
+                                 AutomationProperties.Name="Search sounds" />
+                        <TextBlock Margin="10,0"
+                                   VerticalAlignment="Center"
+                                   IsHitTestVisible="False"
+                                   Text="Search">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+                                    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HasFilter}" Value="True">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <Button Margin="0,0,2,0"
+                                Padding="5,1"
+                                HorizontalAlignment="Right"
+                                VerticalAlignment="Center"
+                                Style="{StaticResource FlatButton}"
+                                Content="&#x2715;"
+                                ToolTip="Clear search (Esc)"
+                                AutomationProperties.Name="Clear search"
+                                Command="{Binding ClearFilterCommand}"
+                                Visibility="{Binding HasFilter, Converter={StaticResource BoolToVisibility}}" />
+                    </Grid>
                     <Button Grid.Column="3"
                             VerticalAlignment="Center"
                             Content="Stop All"
@@ -311,6 +349,15 @@
                 <ItemsControl Margin="11"
                               Focusable="False"
                               ItemsSource="{Binding Sounds}">
+                    <ItemsControl.ItemContainerStyle>
+                        <Style TargetType="ContentPresenter">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsFilteredOut}" Value="True">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </ItemsControl.ItemContainerStyle>
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
                             <controls:EvenWrapPanel MinItemWidth="160" />
@@ -318,6 +365,14 @@
                     </ItemsControl.ItemsPanel>
                 </ItemsControl>
             </ScrollViewer>
+
+            <TextBlock Grid.Column="0"
+                       Margin="16"
+                       HorizontalAlignment="Center"
+                       VerticalAlignment="Center"
+                       Foreground="{StaticResource TextSecondaryBrush}"
+                       Text="{Binding NoMatchesText}"
+                       Visibility="{Binding HasNoMatches, Converter={StaticResource BoolToVisibility}}" />
 
             <Grid Grid.Column="0" Margin="16">
                 <Grid.Style>
@@ -401,7 +456,7 @@
                                 CornerRadius="6"
                                 Padding="2"
                                 Margin="0,0,0,4">
-                            <UniformGrid Columns="2">
+                            <UniformGrid Columns="3">
                                 <RadioButton Style="{StaticResource SegmentButton}"
                                              Content="Overlap"
                                              ToolTip="Each trigger starts a new play on top of any play still sounding."
@@ -414,11 +469,24 @@
                                              IsChecked="{Binding IsRestartMode, Mode=OneWay}"
                                              Command="{Binding SetModeCommand}"
                                              CommandParameter="{x:Static core:PlaybackMode.Restart}" />
+                                <RadioButton Style="{StaticResource SegmentButton}"
+                                             Content="Loop"
+                                             ToolTip="A trigger repeats the sound until the next trigger or Stop All."
+                                             IsChecked="{Binding IsLoopMode, Mode=OneWay}"
+                                             Command="{Binding SetModeCommand}"
+                                             CommandParameter="{x:Static core:PlaybackMode.Loop}" />
                             </UniformGrid>
                         </Border>
                         <TextBlock Text="Changes apply to the next trigger."
                                    Style="{StaticResource Hint}"
                                    Margin="2,0,0,12" />
+
+                        <TextBlock Text="Color" Style="{StaticResource FieldLabel}" />
+                        <ListBox Style="{StaticResource ColorRow}"
+                                 ItemsSource="{x:Static vm:SoundTileViewModel.Colors}"
+                                 SelectedItem="{Binding Color, Mode=TwoWay}"
+                                 AutomationProperties.Name="Tile color"
+                                 Margin="0,0,0,12" />
 
                         <TextBlock Text="Hotkey" Style="{StaticResource FieldLabel}" />
                         <controls:HotkeyCaptureBox Gesture="{Binding Hotkey, Mode=TwoWay}"

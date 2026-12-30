@@ -167,15 +167,30 @@ internal sealed class FakeAudioEngine : IAudioEngine
         lock (_lock)
         {
             _plays.Add((soundId, volume, mode));
+
+            // Like the real engine: any trigger ends the loop, and a loop trigger only starts one that was not running.
+            if (!Loops.Remove(soundId) && mode == RetriggerMode.Loop)
+            {
+                Loops.Add(soundId);
+            }
         }
     }
+
+    /// <summary>The sounds looping now. A test can change it to act out a device that stops.</summary>
+    public HashSet<Guid> Loops { get; } = [];
+
+    public bool IsLooping(Guid soundId) => Loops.Contains(soundId);
 
     /// <summary>Every output level that was set, in order.</summary>
     public List<(OutputRole Role, float Volume)> Volumes { get; } = [];
 
     public void SetOutputVolume(OutputRole role, float volume) => Volumes.Add((role, volume));
 
-    public void StopAll() => StopAllCount++;
+    public void StopAll()
+    {
+        StopAllCount++;
+        Loops.Clear();
+    }
 
     public void Dispose()
     {

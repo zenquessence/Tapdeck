@@ -29,6 +29,7 @@ public sealed class SoundTileViewModel : ObservableObject
     public static readonly TimeSpan FlashDuration = TimeSpan.FromMilliseconds(150);
 
     private const string LoadingText = "Loading\u2026";
+    private const string LoopingText = "Looping";
     private const string FallbackName = "Untitled sound";
 
     private readonly IAudioEngine _engine;
@@ -46,6 +47,9 @@ public sealed class SoundTileViewModel : ObservableObject
     private string _name;
     private float _volume;
     private PlaybackMode _mode;
+    private TileColor _color;
+    private bool _isLooping;
+    private bool _isFilteredOut;
     private HotkeyGesture? _hotkey;
     private string _filePath;
     private SoundTileState _state = SoundTileState.Loading;
@@ -69,6 +73,7 @@ public sealed class SoundTileViewModel : ObservableObject
         _name = NameOrFallback(entry.Name);
         _volume = ClampVolume(entry.Volume);
         _mode = entry.Mode;
+        _color = entry.Color;
         _hotkey = entry.Hotkey;
         _filePath = entry.FilePath;
 
@@ -81,6 +86,9 @@ public sealed class SoundTileViewModel : ObservableObject
         ReplaceFileCommand = new AsyncRelayCommand<string[]>(paths => ReplaceFileAsync(paths));
         SetModeCommand = new RelayCommand<PlaybackMode>(mode => Mode = mode);
     }
+
+    /// <summary>The choices in the edit panel's colour row, in order.</summary>
+    public static IReadOnlyList<TileColor> Colors { get; } = Enum.GetValues<TileColor>();
 
     public Guid Id { get; }
 
@@ -136,13 +144,23 @@ public sealed class SoundTileViewModel : ObservableObject
             {
                 OnPropertyChanged(nameof(IsOverlapMode));
                 OnPropertyChanged(nameof(IsRestartMode));
+                OnPropertyChanged(nameof(IsLoopMode));
             }
         }
+    }
+
+    /// <summary>The tile's tint.</summary>
+    public TileColor Color
+    {
+        get => _color;
+        set => SetProperty(ref _color, value);
     }
 
     public bool IsOverlapMode => Mode == PlaybackMode.Overlap;
 
     public bool IsRestartMode => Mode == PlaybackMode.Restart;
+
+    public bool IsLoopMode => Mode == PlaybackMode.Loop;
 
     /// <summary>
     /// The sound's global hotkey, or null for none. A gesture that breaks the hotkey rules is kept (so saving never deletes it)
@@ -198,10 +216,12 @@ public sealed class SoundTileViewModel : ObservableObject
 
     public bool IsBroken => State == SoundTileState.Broken;
 
-    /// <summary>A short line under the name: "Loading…", the reason a sound is broken, or empty when it is ready.</summary>
+    /// <summary>
+    /// A short line under the name: "Loading…", the reason a sound is broken, "Looping" while it loops, or empty when it is ready.
+    /// </summary>
     public string StatusText
     {
-        get => _statusText;
+        get => IsLooping && IsReady ? LoopingText : _statusText;
         private set => SetProperty(ref _statusText, value);
     }
 
@@ -237,6 +257,26 @@ public sealed class SoundTileViewModel : ObservableObject
     {
         get => _isFlashing;
         private set => SetProperty(ref _isFlashing, value);
+    }
+
+    /// <summary>True while the sound repeats. The next trigger stops it. Kept up to date by <see cref="RefreshLooping"/>.</summary>
+    public bool IsLooping
+    {
+        get => _isLooping;
+        private set
+        {
+            if (SetProperty(ref _isLooping, value))
+            {
+                OnPropertyChanged(nameof(StatusText));
+            }
+        }
+    }
+
+    /// <summary>True while the board's search hides this tile. Its hotkey still works. Set by the main view model.</summary>
+    public bool IsFilteredOut
+    {
+        get => _isFilteredOut;
+        internal set => SetProperty(ref _isFilteredOut, value);
     }
 
     /// <summary>True while the edit panel is showing this tile. Set by the main view model, which keeps one tile selected at most.</summary>
@@ -420,9 +460,20 @@ public sealed class SoundTileViewModel : ObservableObject
             return;
         }
 
-        _engine.Play(Id, Volume, Mode == PlaybackMode.Restart ? RetriggerMode.Restart : RetriggerMode.Overlap);
+        var mode = Mode switch
+        {
+            PlaybackMode.Restart => RetriggerMode.Restart,
+            PlaybackMode.Loop => RetriggerMode.Loop,
+            _ => RetriggerMode.Overlap,
+        };
+
+        _engine.Play(Id, Volume, mode);
+        RefreshLooping();
         Flash();
     }
+
+    /// <summary>Asks the engine whether the sound is looping. Call after anything that can start or end a loop.</summary>
+    internal void RefreshLooping() => IsLooping = _engine.IsLooping(Id);
 
     private void Flash()
     {

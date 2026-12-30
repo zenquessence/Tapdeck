@@ -18,6 +18,9 @@ public sealed record SoundEntry
 
     public PlaybackMode Mode { get; init; } = PlaybackMode.Overlap;
 
+    /// <summary>The tile's tint. Tapdeck 1.1.0 and earlier ignore it.</summary>
+    public TileColor Color { get; init; } = TileColor.None;
+
     /// <summary>
     /// The sound's hotkey, if any. A stored gesture that breaks <see cref="HotkeyRules"/> is still kept here,
     /// so saving the profile does not silently delete it. It is simply not registered.
