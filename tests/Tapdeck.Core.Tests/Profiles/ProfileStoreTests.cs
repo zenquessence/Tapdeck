@@ -437,7 +437,8 @@ public class ProfileStoreTests
     [InlineData("""{ "sounds": "oops" }""")]
     [InlineData("""{ "sounds": { "a": 1 } }""")]
     [InlineData("""{ "version": "one", "sounds": [] }""")]
-    [InlineData("""{ "sounds": [ { "mode": "loop" } ] }""")]
+    [InlineData("""{ "sounds": [ { "mode": "shuffle" } ] }""")]
+    [InlineData("""{ "sounds": [ { "color": "beige" } ] }""")]
     [InlineData("""{ "sounds": [ { "mode": 1 } ] }""")]
     [InlineData("""{ "sounds": [ { "volume": "loud" } ] }""")]
     [InlineData("""{ "sounds": [ { "id": "not-a-guid" } ] }""")]
@@ -484,7 +485,7 @@ public class ProfileStoreTests
             {
               "sounds": [
                 { "name": "ok" },
-                { "mode": "loop" }
+                { "mode": "shuffle" }
               ]
             }
             """, Ct);
